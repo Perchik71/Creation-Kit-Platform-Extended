@@ -70,3 +70,13 @@ Artifacts land in `build-linux/`: `ckpe_loader.exe`, `CKPE.dll`, `winhttp.dll`,
 `CKPE.Starfield.dll`.
 
 The `msvc-wine-noavx2` preset builds the SSE2 (NoAVX2) variant.
+
+## 3. Running under Steam Proton (Linux)
+
+Under Wine / Steam Proton, `ckpe_loader.exe` cannot reliably inject into `CreationKit.exe`. Instead, copy `winhttp.dll` alongside `CKPE.dll`, `CKPE.Common.dll`, `CKPE.PluginAPI.dll`, `CKPE.Starfield.dll`, the `.pak` resource files, and `CreationKitPlatformExtended.toml` into the Creation Kit root folder, and set Steam Launch Options to:
+
+```sh
+WINEDLLOVERRIDES="winhttp=n,b;xaudio2_7=n,b" %command%
+```
+
+*(Note: If building on a long mount path such as `/run/media/...`, pass a short build directory like `-B /tmp/ckpe-build` to avoid MSVC `MAX_PATH` / `C1083` errors, and ensure `winbind` is installed on Debian/Ubuntu systems to prevent `C1902`.)*
