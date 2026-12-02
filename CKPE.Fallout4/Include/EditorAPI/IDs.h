@@ -169,6 +169,11 @@ namespace CKPE
 					inline constexpr Common::ID DeletingDestructor{ 70712, 1599019 };
 				}
 
+				namespace BGSRenderWindowUtils
+				{
+					inline constexpr Common::ID DetachConnectMarkNodes{ 581143 };
+				}
+
 				namespace BSCullingProcess
 				{
 					inline constexpr Common::ID Constructor{ 773529, 1382316 };

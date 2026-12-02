@@ -39,6 +39,7 @@
 #include <Patches/CKPE.Fallout4.Patch.FixCrashMapMarkerCmd.h>
 #include <Patches/CKPE.Fallout4.Patch.FixCrashNoRootMat.h>
 #include <Patches/CKPE.Fallout4.Patch.FixCrashSpellEaxDur.h>
+#include <Patches/CKPE.Fallout4.Patch.FixCrashUnnamedNode.h>
 #include <Patches/CKPE.Fallout4.Patch.FixDeleteTintToRace.h>
 #include <Patches/CKPE.Fallout4.Patch.FixBehaviorGraphAnimation.h>
 #include <Patches/CKPE.Fallout4.Patch.FixLayerRefCount.h>
@@ -144,6 +145,7 @@ namespace CKPE
 			mgr->Register(new Patch::FixCrashMapMarkerCmd);
 			mgr->Register(new Patch::FixCrashNoRootMat);
 			mgr->Register(new Patch::FixCrashSpellEaxDur);
+			mgr->Register(new Patch::FixCrashUnnamedNode);
 			mgr->Register(new Patch::FixDeleteTintToRace);
 			mgr->Register(new Patch::FixBehaviorGraphAnimation);
 			mgr->Register(new Patch::FixLayerRefCount);
