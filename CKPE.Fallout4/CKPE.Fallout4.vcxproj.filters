@@ -56,6 +56,9 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -844,6 +847,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.h">

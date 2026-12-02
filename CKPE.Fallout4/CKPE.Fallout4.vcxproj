@@ -186,6 +186,7 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashMapMarkerCmd.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixDeleteTintToRace.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixBehaviorGraphAnimation.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixLayerRefCount.cpp" />
@@ -535,6 +536,7 @@
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashMapMarkerCmd.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.h" />
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixDeleteTintToRace.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixBehaviorGraphAnimation.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixLayerRefCount.h" />
