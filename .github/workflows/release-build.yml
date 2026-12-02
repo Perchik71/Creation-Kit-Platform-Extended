@@ -1,0 +1,49 @@
+name: Build & Release CKPE (Win64 & Linux Proton)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2026.12.02-linux-proton)'
+        required: true
+        default: 'v2026.12.02-linux-proton'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release (AVX2)
+        run: msbuild "Creation Kit Platform Extended.sln" /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Package Archives
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/SF, dist/FO4, dist/SSE | Out-Null
+          $out = "Build Output/Release"
+          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.Starfield.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/SF/
+          Copy-Item -Recurse "Stuffs/SF/*" dist/SF/
+          Compress-Archive -Path dist/SF/* -DestinationPath dist/CKPE-Starfield-LinuxProton-Win64-AVX2.zip
+
+          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.Fallout4.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/FO4/
+          Copy-Item -Recurse "Stuffs/FO4/*" dist/FO4/
+          Compress-Archive -Path dist/FO4/* -DestinationPath dist/CKPE-Fallout4-LinuxProton-Win64-AVX2.zip
+
+          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.SkyrimSE.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/SSE/
+          Copy-Item -Recurse "Stuffs/SSE/*" dist/SSE/
+          Compress-Archive -Path dist/SSE/* -DestinationPath dist/CKPE-SkyrimSE-LinuxProton-Win64-AVX2.zip
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" dist/*.zip --title "CKPE Linux / Steam Proton & Win64 Build (${{ inputs.tag }})" --generate-notes

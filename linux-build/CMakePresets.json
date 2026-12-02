@@ -12,7 +12,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "MSVC_WINE_DIR": "$env{HOME}/.local/share/msvc-wine",
-        "CKPE_ENABLE_AVX2": "ON"
+        "CKPE_ENABLE_AVX2": "ON",
+        "CMAKE_OBJECT_PATH_MAX": "200"
       }
     },
     {
