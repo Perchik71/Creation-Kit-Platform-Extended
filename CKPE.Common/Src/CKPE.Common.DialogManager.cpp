@@ -160,8 +160,10 @@ namespace CKPE
 						throw RuntimeError("DIALOG: Failed read file \"{}\" {}", sName, zipper.LastErrorByString());
 					else
 					{
-						if (AddDialogByCode(std::string(reinterpret_cast<const char*>(stream.Data()),
-							static_cast<std::size_t>(stream.GetSize())), strtoul(sId.data(), nullptr, 10)))
+						std::string code = stream.Data() ?
+							std::string(reinterpret_cast<const char*>(stream.Data()), static_cast<std::size_t>(stream.GetSize())) :
+							std::string{};
+						if (AddDialogByCode(code, strtoul(sId.data(), nullptr, 10)))
 							_MESSAGE("DIALOG: The dialog has been added: \"%s\"", sName.c_str());
 						else
 							throw RuntimeError("Error adding a dialog: \"{}\"", sName);

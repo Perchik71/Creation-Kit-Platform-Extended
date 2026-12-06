@@ -74,7 +74,13 @@ namespace CKPE
 				lpObjWnd->Controls.EditFilter.UnlockUpdate();
 				lpObjWnd->Controls.ItemList.UnlockUpdate();
 				lpObjWnd->Controls.TreeList.UnlockUpdate();
+
 				lpObjWnd->Controls.EditFilter.Repaint();
+				lpObjWnd->Controls.ItemList.Repaint();
+				lpObjWnd->Controls.TreeList.Repaint();
+				lpObjWnd->Controls.Spliter.Repaint();
+
+				lpObjWnd->ObjectWindow.Refresh();
 			}
 
 			static void SplitterResizeObjectWndChildControls(LPOBJWND lpObjWnd) noexcept(true)
@@ -123,6 +129,7 @@ namespace CKPE
 				lpObjWnd->Controls.EditFilter.Repaint();
 				lpObjWnd->Controls.ItemList.Repaint();
 				lpObjWnd->Controls.TreeList.Repaint();
+				lpObjWnd->Controls.Spliter.Repaint();
 
 				lpObjWnd->ObjectWindow.Refresh();
 			}
