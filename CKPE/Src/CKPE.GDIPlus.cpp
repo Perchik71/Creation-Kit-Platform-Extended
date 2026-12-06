@@ -16,219 +16,128 @@
 #include <CKPE.Stream.h>
 #include <CKPE.PathUtils.h>
 
-#include <atomic>
+#include <mutex>
 
 namespace CKPE
 {
-	static std::atomic_uint32_t _sgdi_refcount{ 0 };
-	static GDIPlus _sgdiplus;
-	static ULONG_PTR _sgdiplusToken;
-
-	GDIPlus::GDIPlus() noexcept(true)
+	namespace
 	{
-		if (!_sgdi_refcount.fetch_add(1))
+		std::once_flag _sgdiplusOnce;
+
+		// GDI+ must not start or stop under the loader lock (DllMain).
+		void EnsureGdiplusInitialized() noexcept(true)
 		{
-			Gdiplus::GdiplusStartupInput input;
-			input.GdiplusVersion = 1;
-			input.DebugEventCallback = nullptr;
-			input.SuppressBackgroundThread = FALSE;
-			if (Status::Ok != Gdiplus::GdiplusStartup(&_sgdiplusToken, &input, nullptr))
-				_sgdi_refcount.fetch_sub(1);
+			std::call_once(_sgdiplusOnce, [] {
+				Gdiplus::GdiplusStartupInput input;
+				ULONG_PTR token{};
+				(void)Gdiplus::GdiplusStartup(&token, &input, nullptr);
+			});
+		}
+
+		HBITMAP LoadBitmapFromMemory(const void* data, std::size_t size) noexcept(true)
+		{
+			if (!data || !size)
+				return nullptr;
+
+			HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE, size);
+			if (!hGlobal)
+				return nullptr;
+
+			void* pBuffer = ::GlobalLock(hGlobal);
+			if (!pBuffer)
+			{
+				::GlobalFree(hGlobal);
+				return nullptr;
+			}
+			memcpy(pBuffer, data, size);
+			::GlobalUnlock(hGlobal);
+
+			IStream* pStream = nullptr;
+			if (FAILED(CreateStreamOnHGlobal(hGlobal, TRUE, &pStream)))
+			{
+				::GlobalFree(hGlobal);
+				return nullptr;
+			}
+
+			HBITMAP Result = nullptr;
+			{
+				// The bitmap reads from pStream lazily, so it must die first.
+				Gdiplus::Bitmap bmp(pStream);
+				// A transparent background keeps alpha where the HBITMAP format allows.
+				if (bmp.GetLastStatus() == Status::Ok)
+					(void)bmp.GetHBITMAP(Gdiplus::Color(0, 0, 0, 0), &Result);
+			}
+			pStream->Release();
+
+			return Result;
 		}
 	}
 
-	GDIPlus::~GDIPlus() noexcept(true)
+	GDIPlus::GDIPlus() noexcept(true)
 	{
-		if (_sgdi_refcount.fetch_sub(1) == 1)
-			Gdiplus::GdiplusShutdown(_sgdiplusToken);
+		EnsureGdiplusInitialized();
 	}
+
+	GDIPlus::~GDIPlus() noexcept(true)
+	{}
 
 	THandle GDIPlus::LoadImageFromFile(const std::wstring& fname) noexcept(true)
 	{
 		if (!PathUtils::FileExists(fname))
 			return nullptr;
 
-		HBITMAP Result = nullptr;
-
-		IStream* pStream = nullptr;
-		Gdiplus::Bitmap* pBmp = nullptr;
-		HGLOBAL hGlobal = nullptr;
+		EnsureGdiplusInitialized();
 
 		try
 		{
 			MemoryStream stream;
 			stream.LoadFromFile(fname);
-
-			// copy image bytes into a real hglobal memory handle
-			hGlobal = ::GlobalAlloc(GHND, stream.GetSize());
-			if (hGlobal)
-			{
-				void* pBuffer = ::GlobalLock(hGlobal);
-				if (pBuffer)
-				{
-					memcpy(pBuffer, stream.Data(), stream.GetSize());
-					HRESULT hr = CreateStreamOnHGlobal(hGlobal, TRUE, &pStream);
-					if (SUCCEEDED(hr))
-					{
-						// pStream now owns the global handle and will invoke GlobalFree on release
-						hGlobal = nullptr;
-						pBmp = new Gdiplus::Bitmap(pStream);
-					}
-				}
-			}
+			return LoadBitmapFromMemory(stream.Data(), stream.GetSize());
 		}
 		catch (const std::exception&)
-		{}
-
-		if (pStream)
 		{
-			pStream->Release();
-			pStream = nullptr;
+			return nullptr;
 		}
-		if (hGlobal)
-		{
-			GlobalFree(hGlobal);
-			hGlobal = nullptr;
-		}
-
-		if (!pBmp)
-			return 0;
-		else
-		{
-			// Passing a transparent background (Color(0,0,0,0)) forces an alpha channel 
-			// to be preserved if the HBITMAP format supports it.
-			pBmp->GetHBITMAP(Gdiplus::Color(0, 0, 0, 0), &Result);
-			delete pBmp;
-		}
-
-		return Result;
 	}
 
 	THandle GDIPlus::LoadImageFromStream(Stream& stream) noexcept(true)
 	{
-		HBITMAP Result = nullptr;
+		EnsureGdiplusInitialized();
 
-		IStream* pStream = nullptr;
-		Gdiplus::Bitmap* pBmp = nullptr;
-		HGLOBAL hGlobal = nullptr;
 		try
 		{
 			MemoryStream memstream;
 			memstream.LoadFromStream(stream);
-
-			// copy image bytes into a real hglobal memory handle
-			hGlobal = ::GlobalAlloc(GHND, memstream.GetSize());
-			if (hGlobal)
-			{
-				void* pBuffer = ::GlobalLock(hGlobal);
-				if (pBuffer)
-				{
-					memcpy(pBuffer, memstream.Data(), memstream.GetSize());
-					HRESULT hr = CreateStreamOnHGlobal(hGlobal, TRUE, &pStream);
-
-					if (SUCCEEDED(hr))
-					{
-						// pStream now owns the global handle and will invoke GlobalFree on release
-						hGlobal = nullptr;
-						pBmp = new Gdiplus::Bitmap(pStream);
-					}
-				}
-			}
+			return LoadBitmapFromMemory(memstream.Data(), memstream.GetSize());
 		}
 		catch (const std::exception&)
-		{}
-
-		if (pStream)
 		{
-			pStream->Release();
-			pStream = nullptr;
+			return nullptr;
 		}
-		if (hGlobal)
-		{
-			GlobalFree(hGlobal);
-			hGlobal = nullptr;
-		}
-
-		if (!pBmp)
-			return 0;
-		else
-		{
-			pBmp->GetHBITMAP(0, &Result);
-			delete pBmp;
-		}
-
-		return Result;
 	}
 
 	THandle GDIPlus::LoadImageFromResource(THandle hInst, std::uint32_t dwResId,
 		const wchar_t* ResType) noexcept(true)
 	{
-		// https://code911.top/howto/c-gdi-how-to-get-and-load-image-from-resource
+		EnsureGdiplusInitialized();
 
-		HBITMAP Result;
-
-		IStream* pStream = nullptr;
-		Gdiplus::Bitmap* pBmp = nullptr;
-		HGLOBAL hGlobal = nullptr;
-		// get the handle to the resource
 		HRSRC hrsrc = FindResourceW((HINSTANCE)hInst, MAKEINTRESOURCEW(dwResId), ResType);
-		if (hrsrc)
-		{
-			DWORD dwResourceSize = SizeofResource((HINSTANCE)hInst, hrsrc);
-			if (dwResourceSize > 0)
-			{
-				HGLOBAL hGlobalResource = LoadResource((HINSTANCE)hInst, hrsrc); // load it
-				if (hGlobalResource)
-				{
-					void* imagebytes = LockResource(hGlobalResource); // get a pointer to the file bytes
-					// copy image bytes into a real hglobal memory handle
-					hGlobal = ::GlobalAlloc(GHND, dwResourceSize);
-					if (hGlobal)
-					{
-						void* pBuffer = ::GlobalLock(hGlobal);
-						if (pBuffer)
-						{
-							memcpy(pBuffer, imagebytes, dwResourceSize);
-							HRESULT hr = CreateStreamOnHGlobal(hGlobal, TRUE, &pStream);
-							if (SUCCEEDED(hr))
-							{
-								// pStream now owns the global handle and will invoke GlobalFree on release
-								hGlobal = nullptr;
-								pBmp = new Gdiplus::Bitmap(pStream);
-							}
-						}
-					}
-				}
-			}
-		}
-		if (pStream)
-		{
-			pStream->Release();
-			pStream = nullptr;
-		}
-		if (hGlobal)
-		{
-			GlobalFree(hGlobal);
-			hGlobal = nullptr;
-		}
+		if (!hrsrc)
+			return nullptr;
 
-		if (!pBmp)
-			return 0;
-		else
-		{
-			// Passing a transparent background (Color(0,0,0,0)) forces an alpha channel 
-			// to be preserved if the HBITMAP format supports it.
-			pBmp->GetHBITMAP(Gdiplus::Color(0, 0, 0, 0), &Result);
-			delete pBmp;
-		}
+		HGLOBAL hGlobalResource = LoadResource((HINSTANCE)hInst, hrsrc);
+		if (!hGlobalResource)
+			return nullptr;
 
-		return Result;
+		return LoadBitmapFromMemory(LockResource(hGlobalResource), SizeofResource((HINSTANCE)hInst, hrsrc));
 	}
 
 	THandle GDIPlus::ResizeImage(THandle hBmp, std::int32_t newWidth, std::int32_t newHeight) noexcept(true)
 	{
 		if (!hBmp || (newWidth <= 0) || (newHeight <= 0))
 			return 0;
+
+		EnsureGdiplusInitialized();
 
 		// Для проверки корректности HBITMAP
 		BITMAP bmInfo;
@@ -264,6 +173,7 @@ namespace CKPE
 
 	GDIPlus* GDIPlus::GetSingleton() noexcept(true)
 	{
+		static GDIPlus _sgdiplus;
 		return &_sgdiplus;
 	}
 
@@ -281,8 +191,8 @@ namespace CKPE
 		{
 			if (g)
 			{
-				g = nullptr;
 				delete g;
+				g = nullptr;
 			}
 
 			if (compatible && oldSelectBitmap)
@@ -421,6 +331,8 @@ namespace CKPE
 
 	THandle GDIPlusRenderer::DrawBegin(THandle hSrcDC, LPCRECT lpSrcRect, bool bCopyBackFrame) noexcept(true)
 	{
+		EnsureGdiplusInitialized();
+
 		auto handle = new GDIPlusRendererHandle;
 		if (!handle)
 			return nullptr;
@@ -443,6 +355,12 @@ namespace CKPE
 		}
 		else
 			handle->srcRect = *lpSrcRect;
+
+		if ((handle->GetSrcWidth() <= 0) || (handle->GetSrcHeight() <= 0))
+		{
+			delete handle;
+			return nullptr;
+		}
 
 		handle->compatibleBitmap = CreateCompatibleBitmap(handle->src, handle->GetSrcWidth(), handle->GetSrcHeight());
 		if (!handle->compatibleBitmap)
@@ -475,7 +393,7 @@ namespace CKPE
 		if (!handle)
 			return;
 
-		BitBlt(handle->src, handle->srcRect.left, handle->srcRect.top, handle->srcRect.right, handle->srcRect.bottom,
+		BitBlt(handle->src, handle->srcRect.left, handle->srcRect.top, handle->GetSrcWidth(), handle->GetSrcHeight(),
 			handle->compatible, 0, 0, SRCCOPY);
 
 		delete handle;

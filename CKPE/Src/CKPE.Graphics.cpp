@@ -284,17 +284,19 @@ namespace CKPE
 		DoChange();
 	}
 
-	void Bitmap::Resize(std::int32_t newWidth, std::int32_t newHeight) noexcept(true)
+	bool Bitmap::Resize(std::int32_t newWidth, std::int32_t newHeight) noexcept(true)
 	{
-		if (!Empty())
-		{
-			auto res = GDIPlus::ResizeImage(m_fHandle, newWidth, newHeight);
-			if (res)
-			{
-				Assign(res);
-				DeleteObject((HBITMAP)res);
-			}
-		}
+		if (Empty())
+			return false;
+
+		auto res = GDIPlus::ResizeImage(m_fHandle, newWidth, newHeight);
+		if (!res)
+			return false;
+
+		Release();
+		m_fHandle = res;
+		DoChange();
+		return true;
 	}
 
 	Bitmap& Bitmap::operator=(const Bitmap& bitmap) noexcept(true)

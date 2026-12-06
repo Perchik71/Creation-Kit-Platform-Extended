@@ -288,6 +288,41 @@ namespace CKPE
 		ImageList_RemoveAll((HIMAGELIST)m_hHandle);
 	}
 
+	bool ImageList::InitFromBitmap(Bitmap& bm, bool useColorMask, TColor cmask,
+		std::int32_t width, std::int32_t height) noexcept(true)
+	{
+		BITMAP bmInfo;
+		if (!GetObjectA((HBITMAP)bm.Handle, sizeof(BITMAP), (LPSTR)std::addressof(bmInfo)))
+			return false;
+
+		if ((bmInfo.bmHeight <= 0) || (bmInfo.bmWidth < bmInfo.bmHeight))
+			return false;
+
+		if (useColorMask ? ((bmInfo.bmBitsPixel != 8) && (bmInfo.bmBitsPixel != 24)) :
+			((bmInfo.bmBitsPixel != 24) && (bmInfo.bmBitsPixel != 32)))
+			return false;
+
+		auto colorType = bmInfo.bmBitsPixel == 8 ? ilct8Bit : (bmInfo.bmBitsPixel == 24 ? ilct24Bit : ilct32Bit);
+
+		std::int32_t cellW = bmInfo.bmHeight;
+		std::int32_t cellH = bmInfo.bmHeight;
+		if ((width > 0) || (height > 0))
+		{
+			cellW = width > 0 ? width : height;
+			cellH = height > 0 ? height : width;
+			// The bitmap is a horizontal strip of square icons.
+			if (!bm.Resize(cellW * (bmInfo.bmWidth / bmInfo.bmHeight), cellH))
+				return false;
+		}
+
+		ReCreateImgList(cellW, cellH, useColorMask, colorType);
+
+		if (useColorMask)
+			return Add(bm.Handle, cmask) != -1;
+
+		return (colorType == ilct24Bit ? Add(bm.Handle) : Add(bm.Handle, (TColor)0)) != -1;
+	}
+
 	bool ImageList::InitFromFile(const std::wstring& fname, std::int32_t width, std::int32_t height) noexcept(true)
 	{
 		if (!PathUtils::FileExists(fname.c_str()))
@@ -297,24 +332,7 @@ namespace CKPE
 		if (!bm.LoadFromFile(fname))
 			return false;
 
-		BITMAP bmInfo;
-		if (!GetObjectA((HBITMAP)bm.Handle, sizeof(BITMAP), (LPSTR)std::addressof(bmInfo)))
-			return false;
-
-		if ((bmInfo.bmBitsPixel != 24) && (bmInfo.bmBitsPixel != 32))
-			return false;
-
-		auto non_transparent = bmInfo.bmBitsPixel == 24;
-
-		if ((width > 0) || (height > 0))
-		{
-			bm.Resize(width, height);
-			ReCreateImgList(width, height, false, non_transparent ? ilct24Bit : ilct32Bit);
-		}
-		else
-			ReCreateImgList(bmInfo.bmHeight, bmInfo.bmHeight, false, non_transparent ? ilct24Bit : ilct32Bit);
-
-		return (non_transparent ? Add((THandle)bm.Handle) : Add((THandle)bm.Handle, (TColor)0)) != -1;
+		return InitFromBitmap(bm, false, 0, width, height);
 	}
 
 	bool ImageList::InitFromFile(const std::wstring& fname, TColor cmask, std::int32_t width, std::int32_t height) noexcept(true)
@@ -326,90 +344,27 @@ namespace CKPE
 		if (!bm.LoadFromFile(fname))
 			return false;
 
-		BITMAP bmInfo;
-		if (!GetObjectA((HBITMAP)bm.Handle, sizeof(BITMAP), (LPSTR)std::addressof(bmInfo)))
-			return false;
-
-		if ((bmInfo.bmBitsPixel != 8) && (bmInfo.bmBitsPixel != 24))
-			return false;
-
-		if ((width > 0) || (height > 0))
-		{
-			bm.Resize(width, height);
-			ReCreateImgList(width, height, false, bmInfo.bmBitsPixel == 24 ? ilct24Bit : ilct32Bit);
-		}
-		else
-			ReCreateImgList(bmInfo.bmHeight, bmInfo.bmHeight, true, bmInfo.bmBitsPixel == 24 ? ilct24Bit : ilct8Bit);
-
-		return Add(bm.Handle, cmask) != -1;
+		return InitFromBitmap(bm, true, cmask, width, height);
 	}
 
 	bool ImageList::InitFromResource(THandle hinst, std::uint32_t dwResId, const wchar_t* name,
 		std::int32_t width, std::int32_t height) noexcept(true)
 	{
 		Bitmap bm;
-		if (!name)
-		{
-			if (!bm.LoadFromResource(hinst, dwResId))
-				return false;
-		}
-		else
-		{
-			if (!bm.LoadFromResource(hinst, dwResId, name))
-				return false;
-		}
-
-		BITMAP bmInfo;
-		if (!GetObjectA((HBITMAP)bm.Handle, sizeof(BITMAP), (LPSTR)std::addressof(bmInfo)))
+		if (!(name ? bm.LoadFromResource(hinst, dwResId, name) : bm.LoadFromResource(hinst, dwResId)))
 			return false;
 
-		if ((bmInfo.bmBitsPixel != 24) && (bmInfo.bmBitsPixel != 32))
-			return false;
-
-		auto non_transparent = bmInfo.bmBitsPixel == 24;
-
-		if ((width > 0) || (height > 0))
-		{
-			bm.Resize(width, height);
-			ReCreateImgList(width, height, false, non_transparent ? ilct24Bit : ilct32Bit);
-		}
-		else
-			ReCreateImgList(bmInfo.bmHeight, bmInfo.bmHeight, false, non_transparent ? ilct24Bit : ilct32Bit);
-
-		return (non_transparent ? Add((THandle)bm.Handle) : Add((THandle)bm.Handle, (TColor)0)) != -1;
+		return InitFromBitmap(bm, false, 0, width, height);
 	}
 
 	bool ImageList::InitFromResource(THandle hinst, std::uint32_t dwResId, const wchar_t* name, TColor cmask, 
 		std::int32_t width, std::int32_t height) noexcept(true)
 	{
 		Bitmap bm;
-		if (!name)
-		{
-			if (!bm.LoadFromResource(hinst, dwResId))
-				return false;
-		}
-		else
-		{
-			if (!bm.LoadFromResource(hinst, dwResId, name))
-				return false;
-		}
-
-		BITMAP bmInfo;
-		if (!GetObjectA((HBITMAP)bm.Handle, sizeof(BITMAP), (LPSTR)std::addressof(bmInfo)))
+		if (!(name ? bm.LoadFromResource(hinst, dwResId, name) : bm.LoadFromResource(hinst, dwResId)))
 			return false;
 
-		if ((bmInfo.bmBitsPixel != 8) && (bmInfo.bmBitsPixel != 24))
-			return false;
-
-		if ((width > 0) || (height > 0))
-		{
-			bm.Resize(width, height);
-			ReCreateImgList(width, height, false, bmInfo.bmBitsPixel == 24 ? ilct24Bit : ilct32Bit);
-		}
-		else
-			ReCreateImgList(bmInfo.bmHeight, bmInfo.bmHeight, true, bmInfo.bmBitsPixel == 24 ? ilct24Bit : ilct8Bit);
-
-		return Add(bm.Handle, cmask) != -1;
+		return InitFromBitmap(bm, true, cmask, width, height);
 	}
 
 	ImageList::ImageList() noexcept(true) : m_hHandle(nullptr), m_nSizeX(0), m_nSizeY(0),

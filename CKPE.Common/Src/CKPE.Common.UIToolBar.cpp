@@ -147,7 +147,10 @@ namespace CKPE
 
 							ICONINFO iconInfo = { 0 };
 							if (!GetIconInfo(hIcon, std::addressof(iconInfo)))
+							{
+								DestroyIcon(hIcon);
 								return;
+							}
 
 							GDIPlusRenderer::DrawImage(hRenderer, iconInfo.hbmColor, ((rc_temp.Width - w) >> 1),
 								((rc_temp.Height - h) >> 1), w, h, bDisabled ? .5f : 1.f);
@@ -240,21 +243,21 @@ namespace CKPE
 							RECT{ lpToolBar->nmcd.rc.left, lpToolBar->nmcd.rc.top + 2, lpToolBar->nmcd.rc.right, lpToolBar->nmcd.rc.bottom - 2 };
 
 						auto renderer = GDIPlusRenderer::DrawBegin(Canvas.Handle, std::addressof(rc));
-						if (renderer)
-						{
-							if ((lpToolBar->nmcd.uItemState & CDIS_CHECKED) == CDIS_CHECKED)
-								Render::DrawButton_Checked(renderer, std::addressof(rc), disabled);
-							else if ((lpToolBar->nmcd.uItemState & CDIS_SELECTED) == CDIS_SELECTED)
-								Render::DrawButton_Pressed(renderer, std::addressof(rc));
-							else if ((lpToolBar->nmcd.uItemState & CDIS_HOT) == CDIS_HOT)
-								Render::DrawButton_Hot(renderer, std::addressof(rc));
-							else
-								Render::DrawButton_Normal(renderer);
+						if (!renderer)
+							return CDRF_DODEFAULT;
 
-							Render::DrawButton_Icon(renderer, std::addressof(rc), hImageList, tbButton.iBitmap, disabled);
+						if ((lpToolBar->nmcd.uItemState & CDIS_CHECKED) == CDIS_CHECKED)
+							Render::DrawButton_Checked(renderer, std::addressof(rc), disabled);
+						else if ((lpToolBar->nmcd.uItemState & CDIS_SELECTED) == CDIS_SELECTED)
+							Render::DrawButton_Pressed(renderer, std::addressof(rc));
+						else if ((lpToolBar->nmcd.uItemState & CDIS_HOT) == CDIS_HOT)
+							Render::DrawButton_Hot(renderer, std::addressof(rc));
+						else
+							Render::DrawButton_Normal(renderer);
 
-							GDIPlusRenderer::DrawEnd(renderer);
-						}
+						Render::DrawButton_Icon(renderer, std::addressof(rc), hImageList, tbButton.iBitmap, disabled);
+
+						GDIPlusRenderer::DrawEnd(renderer);
 
 						return CDRF_SKIPDEFAULT;
 					}

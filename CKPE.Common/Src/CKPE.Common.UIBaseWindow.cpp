@@ -21,70 +21,81 @@ namespace CKPE
 
 			// CUIDeferWindowScope
 
+			using DeferWindowMap = std::map<CUIBaseWindow*, CRECT>;
+
 			CUIDeferWindowScope::CUIDeferWindowScope() :
-				m_wnds(new std::map<CUIBaseWindow*, CRECT>)
+				m_wnds(new DeferWindowMap)
 			{}
 
 			CUIDeferWindowScope::~CUIDeferWindowScope()
 			{
-				auto& wnds = *reinterpret_cast<std::map<CUIBaseWindow*, CRECT>*>(m_wnds);
-				if (!wnds.size())
+				Commit();
+				delete reinterpret_cast<DeferWindowMap*>(m_wnds);
+			}
+
+			void CUIDeferWindowScope::Commit() noexcept(true)
+			{
+				auto& wnds = *reinterpret_cast<DeferWindowMap*>(m_wnds);
+				if (wnds.empty())
 					return;
 
-				m_hDwp = BeginDeferWindowPos(static_cast<std::int32_t>(wnds.size()));
-				if (m_hDwp)
+				auto Flags = [](const CUIBaseWindow* wnd) -> UINT {
+					return SWP_NOZORDER | SWP_NOACTIVATE | (wnd->m_LockUpdate ? SWP_NOREDRAW : 0);
+				};
+
+				auto hDwp = BeginDeferWindowPos(static_cast<std::int32_t>(wnds.size()));
+				bool ok = hDwp != nullptr;
+				for (auto it = wnds.begin(); ok && it != wnds.end(); ++it)
 				{
-					for (auto& wnd : wnds)
-					{
-						auto& rc = wnd.second;
-						auto hDwp = DeferWindowPos(m_hDwp, wnd.first->Handle, nullptr, rc.Left, rc.Top, rc.Width, rc.Height,
-							SWP_NOZORDER | (wnd.first->m_LockUpdate ? SWP_NOREDRAW : 0));
-						if (!hDwp) break;
-						m_hDwp = hDwp;
-					}
-
-					EndDeferWindowPos(m_hDwp);
-
-					for (auto& wnd : wnds)
-						wnd.first->m_Defer = nullptr;
+					auto& rc = it->second;
+					// A failed DeferWindowPos already freed the HDWP.
+					hDwp = DeferWindowPos(hDwp, it->first->Handle, nullptr, rc.Left, rc.Top, rc.Width, rc.Height,
+						Flags(it->first));
+					ok = hDwp != nullptr;
 				}
 
-				delete m_wnds;
+				if (ok && !EndDeferWindowPos(hDwp))
+					ok = false;
+
+				for (auto& [wnd, rc] : wnds)
+				{
+					wnd->m_Defer = nullptr;
+					if (!ok)
+						SetWindowPos(wnd->Handle, nullptr, rc.Left, rc.Top, rc.Width, rc.Height, Flags(wnd));
+				}
+
+				wnds.clear();
 			}
 
 			bool CUIDeferWindowScope::Has(CUIBaseWindow* wnd) const noexcept(true)
 			{
-				auto& wnds = *reinterpret_cast<std::map<CUIBaseWindow*, CRECT>*>(m_wnds);
-				return wnds.contains(wnd);
+				return reinterpret_cast<const DeferWindowMap*>(m_wnds)->contains(wnd);
 			}
 
 			bool CUIDeferWindowScope::Add(CUIBaseWindow* wnd) noexcept(true)
 			{
-				if (!m_hDwp || !wnd || !wnd->m_hWnd || Has(wnd))
+				if (!wnd || !wnd->m_hWnd || Has(wnd))
 					return false;
 
-				auto& wnds = *reinterpret_cast<std::map<CUIBaseWindow*, CRECT>*>(m_wnds);
-
+				reinterpret_cast<DeferWindowMap*>(m_wnds)->try_emplace(wnd, wnd->BoundsRect);
 				wnd->m_Defer = this;
-				wnds.try_emplace(wnd, wnd->BoundsRect);
 
 				return true;
 			}
 
-			bool CUIDeferWindowScope::GetBoundRect(CUIBaseWindow* wnd, CRECT* rc) noexcept(true)
+			CRECT* CUIDeferWindowScope::GetBoundRect(CUIBaseWindow* wnd) const noexcept(true)
 			{
-				if (!m_hDwp || !wnd || !wnd->m_hWnd || !Has(wnd))
-					return false;
-
-				auto& wnds = *reinterpret_cast<std::map<CUIBaseWindow*, CRECT>*>(m_wnds);
-
+				auto& wnds = *reinterpret_cast<DeferWindowMap*>(m_wnds);
 				auto it = wnds.find(wnd);
-				rc = std::addressof(it->second);
-
-				return true;
+				return it != wnds.end() ? std::addressof(it->second) : nullptr;
 			}
 
 			// CUIBaseWindow
+
+			CRECT* CUIBaseWindow::DeferredBounds() const noexcept(true)
+			{
+				return m_Defer ? m_Defer->GetBoundRect(const_cast<CUIBaseWindow*>(this)) : nullptr;
+			}
 
 			bool CUIBaseWindow::IsWindowMaximized() const noexcept(true)
 			{
@@ -121,15 +132,10 @@ namespace CKPE
 
 			void CUIBaseWindow::Move(const std::int32_t x, const std::int32_t y, const bool topmost) noexcept(true)
 			{
-				if (m_Defer)
+				if (auto rc = DeferredBounds())
 				{
-					CRECT* rc{};
-					m_Defer->Add(this);
-					if (m_Defer->GetBoundRect(this, rc) && rc)
-					{
-						rc->SetLeft(x);
-						rc->SetTop(y);
-					}
+					rc->SetLeft(x);
+					rc->SetTop(y);
 					return;
 				}
 
@@ -184,15 +190,10 @@ namespace CKPE
 
 			void CUIBaseWindow::SetSize(const std::int32_t cx, const std::int32_t cy, const bool topmost) noexcept(true)
 			{
-				if (m_Defer)
+				if (auto rc = DeferredBounds())
 				{
-					CRECT* rc{};
-					m_Defer->Add(this);
-					if (m_Defer->GetBoundRect(this, rc) && rc)
-					{
-						rc->SetWidth(cx);
-						rc->SetHeight(cy);
-					}
+					rc->SetWidth(cx);
+					rc->SetHeight(cy);
 					return;
 				}
 	
@@ -489,6 +490,9 @@ namespace CKPE
 
 			CRECT CUIBaseWindow::GetBoundsRect() const noexcept(true)
 			{
+				if (auto rc = DeferredBounds())
+					return *rc;
+
 				CUIBaseWindow parent = ParentWindow();
 
 				if (!parent.Is())
@@ -505,12 +509,9 @@ namespace CKPE
 
 			void CUIBaseWindow::SetBoundsRect(const CRECT &bounds) noexcept(true)
 			{
-				if (m_Defer)
+				if (auto rc = DeferredBounds())
 				{
-					CRECT* rc{};
-					m_Defer->Add(this);
-					if (m_Defer->GetBoundRect(this, rc) && rc)
-						*rc = bounds;
+					*rc = bounds;
 					return;
 				}
 

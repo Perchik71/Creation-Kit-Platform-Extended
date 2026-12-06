@@ -17,7 +17,7 @@
 #include <commdlg.h>
 #include <commctrl.h>
 
-#include <thread>
+#include <atomic>
 #include <chrono>
 
 namespace CKPE
@@ -28,6 +28,8 @@ namespace CKPE
 	{
 		namespace Patch
 		{
+			constexpr UINT UI_TOOLBAR_SHOWHIDE_RESIZE = WM_APP + 0x101;
+
 			std::uintptr_t ShowHideRefreshChecksOrig;
 
 			class ToolbarShowHide :
@@ -36,6 +38,7 @@ namespace CKPE
 				HWND hWnd{ nullptr };
 				HWND hParentWnd{ nullptr };
 				ImageList imageList{};
+				mutable std::atomic_bool resizePending{ false };
 			public:
 				enum class Command
 				{
@@ -170,11 +173,11 @@ namespace CKPE
 
 				void ChandeSize(std::int32_t a_w, std::int32_t a_h) const noexcept(true)
 				{
-					if (IsZoomed(hParentWnd))
+					// Maximize settles bar sizes later; worker threads must not touch UI.
+					if (IsZoomed(hParentWnd) || (GetWindowThreadProcessId(hParentWnd, nullptr) != GetCurrentThreadId()))
 					{
-						std::thread([](const ToolbarShowHide* a_sender, std::int32_t a_w, std::int32_t a_h) {
-								a_sender->DoChandeSize(a_w, a_h);
-							}, this, a_w, a_h).detach();
+						if (!resizePending.exchange(true) && !PostMessageA(hParentWnd, UI_TOOLBAR_SHOWHIDE_RESIZE, 0, 0))
+							resizePending.store(false);
 					}
 					else
 						DoChandeSize(a_w, a_h);
@@ -242,7 +245,18 @@ namespace CKPE
 
 				bool ProcessHandlerFromParentWindow(UINT a_message, WPARAM a_wParam, LPARAM a_lParam, LRESULT& a_result) noexcept(true)
 				{
-					if (a_message == WM_SIZE)
+					if (a_message == UI_TOOLBAR_SHOWHIDE_RESIZE)
+					{
+						resizePending.store(false);
+
+						RECT rc;
+						if (GetClientRect(hParentWnd, std::addressof(rc)))
+							DoChandeSize(rc.right, rc.bottom);
+
+						a_result = 0;
+						return true;
+					}
+					else if (a_message == WM_SIZE)
 						ChandeSize(LOWORD(a_lParam), HIWORD(a_lParam));
 					else if (a_message == WM_NOTIFY)
 					{

@@ -62,6 +62,8 @@ namespace CKPE
 				lpObjWnd->Controls.TreeList.Height = WndRect.Height - TopT;
 				lpObjWnd->Controls.Spliter.Height = WndRect.Height - TopT;
 
+				defer.Commit();
+
 				// fix bad pic
 				auto handle = lpObjWnd->ObjectWindow.Handle;
 				RECT r = { 0, 0, lpObjWnd->Controls.ItemList.Left, TopT };
@@ -104,6 +106,8 @@ namespace CKPE
 				lpObjWnd->Controls.ItemList.Left = w_tree + 5;
 				lpObjWnd->Controls.ItemList.Width = WndRect.Width - (w_tree + 5);
 				lpObjWnd->Controls.ItemList.Height = WndRect.Height - lpObjWnd->Controls.ItemList.Top;
+
+				defer.Commit();
 
 				// fix bad pic
 				auto handle = lpObjWnd->ObjectWindow.Handle;

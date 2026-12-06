@@ -32,15 +32,20 @@ namespace CKPE
 
 			class CKPE_COMMON_API CUIDeferWindowScope
 			{
-				HDWP m_hDwp{ nullptr };
 				void* m_wnds{ nullptr };
 			public:
 				CUIDeferWindowScope();
 				~CUIDeferWindowScope();
 
+				CUIDeferWindowScope(const CUIDeferWindowScope&) = delete;
+				CUIDeferWindowScope(CUIDeferWindowScope&&) = delete;
+				CUIDeferWindowScope& operator=(const CUIDeferWindowScope&) = delete;
+				CUIDeferWindowScope& operator=(CUIDeferWindowScope&&) = delete;
+
 				[[nodiscard]] bool Has(CUIBaseWindow* wnd) const noexcept(true);
 				bool Add(CUIBaseWindow* wnd) noexcept(true);
-				[[nodiscard]] bool GetBoundRect(CUIBaseWindow* wnd, CRECT* rc) noexcept(true);
+				[[nodiscard]] CRECT* GetBoundRect(CUIBaseWindow* wnd) const noexcept(true);
+				void Commit() noexcept(true);
 			};
 
 			class CKPE_COMMON_API CUIBaseWindow
@@ -49,6 +54,8 @@ namespace CKPE
 				CUIDeferWindowScope* m_Defer{ nullptr };
 				bool m_LockUpdate{ false };
 				HDC m_hDC{ nullptr };
+
+				[[nodiscard]] CRECT* DeferredBounds() const noexcept(true);
 			protected:
 				HWND m_hWnd{ nullptr };
 			public:
