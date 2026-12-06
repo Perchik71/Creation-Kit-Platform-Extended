@@ -38,32 +38,9 @@ namespace CKPE
 					Common::MemoryManager::GetSingleton()->MemFree(memory);
 				}
 
-				static void* Reallocate(BSMemoryManager* manager, void* memory, std::size_t size, std::uint32_t alignment, bool aligned)
+				static void* Reallocate([[maybe_unused]] BSMemoryManager* manager, void* memory, std::size_t size, std::uint32_t alignment, bool aligned)
 				{
-					if (!memory)
-						return Allocate(manager, size, alignment, aligned);
-
-					if (!size)
-					{
-						Deallocate(manager, memory, aligned);
-						return nullptr;
-					}
-
-					auto oldSize = Size(manager, memory);
-					if (oldSize == size)
-						return memory;
-
-					auto newPtr = Allocate(manager, size, alignment, aligned);
-					if (!newPtr)
-					{
-						Deallocate(manager, memory, aligned);
-						return nullptr;
-					}
-
-					memcpy(newPtr, memory, std::min(size, oldSize));
-					Deallocate(manager, memory, aligned);
-
-					return newPtr;
+					return Common::MemoryManager::GetSingleton()->MemRealloc(memory, size, alignment, aligned, true);
 				}
 
 				static std::size_t Size([[maybe_unused]] BSMemoryManager* manager, void* memory)
@@ -145,11 +122,7 @@ namespace CKPE
 
 			void* bhkThreadMemorySource::bufRealloc(void* pold, std::size_t oldNumBytes, std::size_t& reqNumBytesInOut)
 			{
-				void* p = blockAlloc(reqNumBytesInOut);
-				memcpy(p, pold, oldNumBytes);
-				blockFree(pold, oldNumBytes);
-
-				return p;
+				return BSMemoryManager::Reallocate(nullptr, pold, reqNumBytesInOut, 16, true);
 			}
 
 			void bhkThreadMemorySource::blockAllocBatch(void** ptrsOut, std::size_t numPtrs, std::size_t blockSize)

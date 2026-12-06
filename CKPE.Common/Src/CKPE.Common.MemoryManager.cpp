@@ -10,6 +10,7 @@
 #include <memory>
 #include <format>
 #include <algorithm>
+#include <limits>
 
 namespace CKPE
 {
@@ -102,6 +103,34 @@ namespace CKPE
 			voltek::scalable_free(mem);
 		}
 
+		void* MemoryManager::MemRealloc(void* block, std::size_t newSize, std::size_t alignment, bool aligned,
+			bool zeroed) noexcept(true)
+		{
+			if (!block)
+				return MemAlloc(newSize, alignment, aligned, zeroed);
+
+			if (!newSize)
+			{
+				MemFree(block);
+				return nullptr;
+			}
+
+			auto oldSize = MemSize(block);
+			if ((oldSize == newSize) &&
+				(!aligned || (alignment <= 1) || !(reinterpret_cast<std::uintptr_t>(block) % alignment)))
+				return block;
+
+			auto newMem = MemAlloc(newSize, alignment, aligned, zeroed);
+			if (!newMem)
+				return nullptr;
+
+			if (oldSize)
+				memcpy(newMem, block, std::min(newSize, oldSize));
+
+			MemFree(block);
+			return newMem;
+		}
+
 		MemoryManager* MemoryManager::GetSingleton() noexcept(true)
 		{
 			return &smemmgr;
@@ -115,26 +144,21 @@ namespace CKPE
 
 	CKPE_COMMON_API void* realloc(void* m, std::size_t s) noexcept(true)
 	{
-		void* newMemory = nullptr;
-
-		if (s > 0)
-		{
-			// Recalloc behaves like calloc if there's no existing allocation. Realloc doesn't. Zero it either way.
-			newMemory = Common::smemmgr.MemAlloc(s, 0, false);
-			if (m) memcpy(newMemory, m, std::min(s, voltek::scalable_msize(m)));
-		}
-
-		Common::smemmgr.MemFree(m);
-		return newMemory;
+		// Zeroed so recalloc growth matches calloc semantics.
+		return Common::smemmgr.MemRealloc(m, s, 0, false, true);
 	}
 
 	CKPE_COMMON_API void* calloc(std::size_t s, std::size_t c) noexcept(true)
 	{
+		if (c && (s > ((std::numeric_limits<std::size_t>::max)() / c)))
+			return nullptr;
 		return Common::smemmgr.MemAlloc(c * s, 0, false);
 	}
 
 	CKPE_COMMON_API void* recalloc(void* m, std::size_t s, std::size_t c) noexcept(true)
 	{
+		if (c && (s > ((std::numeric_limits<std::size_t>::max)() / c)))
+			return nullptr;
 		return realloc(m, c * s);
 	}
 
@@ -162,33 +186,25 @@ namespace CKPE
 	{
 		if (!s) return nullptr;
 		auto _size = strlen(s);
-		if (_size)
+		auto _nstr = reinterpret_cast<char*>(malloc(_size + 1));
+		if (_nstr)
 		{
-			auto _nstr = reinterpret_cast<char*>(malloc(_size + 1));
-			if (_nstr)
-			{
-				memcpy(_nstr, s, _size);
-				_nstr[_size] = '\0';
-			}
-			return _nstr;
+			memcpy(_nstr, s, _size);
+			_nstr[_size] = '\0';
 		}
-		return nullptr;
+		return _nstr;
 	}
 
 	CKPE_COMMON_API wchar_t* wcsdup(const wchar_t* s) noexcept(true)
 	{
 		if (!s) return nullptr;
 		auto _size = wcslen(s);
-		if (_size)
+		auto _nstr = reinterpret_cast<wchar_t*>(malloc((_size + 1) * sizeof(wchar_t)));
+		if (_nstr)
 		{
-			auto _nstr = reinterpret_cast<wchar_t*>(malloc((_size + 1) * sizeof(wchar_t)));
-			if (_nstr)
-			{
-				wmemcpy(_nstr, s, _size);
-				_nstr[_size] = L'\0';
-			}
-			return _nstr;
+			wmemcpy(_nstr, s, _size);
+			_nstr[_size] = L'\0';
 		}
-		return nullptr;
+		return _nstr;
 	}
 }

@@ -126,11 +126,8 @@ namespace CKPE
 
 			void* bhkThreadMemorySource::blockRealloc(void* pold, std::size_t oldNumBytes, std::size_t& reqNumBytesInOut)
 			{
-				void* p = blockAlloc(reqNumBytesInOut);
-				memcpy(p, pold, oldNumBytes);
-				blockFree(pold, oldNumBytes);
-
-				return p;
+				return Common::MemoryManager::GetSingleton()->MemRealloc(pold,
+					BSMemoryManager::GetAlignSize(reqNumBytesInOut, 16), 16, true);
 			}
 
 			void bhkThreadMemorySource::blockAllocBatch(void** ptrsOut, std::size_t numPtrs, std::size_t blockSize)

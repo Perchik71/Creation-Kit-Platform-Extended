@@ -23,6 +23,8 @@ namespace CKPE
 				bool zeroed = true) noexcept(true);
 			virtual void MemFree(void* block) noexcept(true);
 			[[nodiscard]] virtual size_t MemSize(void* block) noexcept(true);
+			[[nodiscard]] void* MemRealloc(void* block, size_t newSize, size_t alignment = 0, bool aligned = false,
+				bool zeroed = true) noexcept(true);
 
 			[[nodiscard]] static MemoryManager* GetSingleton() noexcept(true);
 		};

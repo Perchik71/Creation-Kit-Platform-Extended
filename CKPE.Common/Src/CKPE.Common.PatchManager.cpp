@@ -231,11 +231,8 @@ namespace CKPE
 
 			for (auto& entry : *_entries)
 			{
-				if (entry.db)
-				{
-					delete entry.db;
-					entry.db = nullptr;
-				}
+				// RelocatorDB owns PatchDB instances; PatchManager only borrows them.
+				entry.db = nullptr;
 
 				if (entry.patch)
 				{

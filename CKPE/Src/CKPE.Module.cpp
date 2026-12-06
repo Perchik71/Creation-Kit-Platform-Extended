@@ -101,11 +101,24 @@ namespace CKPE
 
 	const void* Module::Resource::GetProcAddress(const char* exportName) const noexcept(true)
 	{
+		if (!_module || !_module->GetBase() || !exportName)
+			return nullptr;
+
 		auto* base = (const char*)(uintptr_t(_module->GetBase()) & ~3);
 		auto* dosHeader = (const IMAGE_DOS_HEADER*)base;
+		if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE)
+			return nullptr;
+
 		auto* ntHeader = (const IMAGE_NT_HEADERS*)(base + dosHeader->e_lfanew);
-		auto* exportTable = (const IMAGE_EXPORT_DIRECTORY*)(base + 
-				ntHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress);
+		if ((ntHeader->Signature != IMAGE_NT_SIGNATURE) ||
+			(ntHeader->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_EXPORT))
+			return nullptr;
+
+		auto& exportDir = ntHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+		if (!exportDir.VirtualAddress || !exportDir.Size)
+			return nullptr;
+
+		auto* exportTable = (const IMAGE_EXPORT_DIRECTORY*)(base + exportDir.VirtualAddress);
 
 		auto* exportAddresses = (const std::uint32_t*)(base + exportTable->AddressOfFunctions);			// RVA array
 		auto* exportNameOrdinals = (const std::uint16_t*)(base + exportTable->AddressOfNameOrdinals);	// index in to exportAddresses

@@ -73,23 +73,51 @@ inline static std::string trim(const char* s)
     return trim(str);
 }
 
-static void read_words(FILE* f, char* b)
+static bool read_words(FILE* f, char* b, size_t cap)
 {
-    while (fscanf(f, " %1023s", b) == 1)
-        break;
-}
+    b[0] = '\0';
 
-static void read_word_sep(FILE* f, char* b)
-{
-    char* rr = b;
-    char c = (char)fgetc(f);
-    while (c != ',')
+    int c;
+    do c = fgetc(f); while ((c != EOF) && isspace(c));
+
+    size_t len = 0;
+    while ((c != EOF) && !isspace(c))
     {
-        *rr++ = c;
+        if (len + 1 < cap) b[len++] = (char)c;
         c = fgetc(f);
     }
 
-    *rr++ = '\x00';
+    // Match fscanf: leave the delimiter for a following fgets.
+    if (c != EOF) ungetc(c, f);
+
+    b[len] = '\0';
+    return len > 0;
+}
+
+template<size_t N>
+static bool read_words(FILE* f, char (&b)[N])
+{
+    return read_words(f, b, N);
+}
+
+static bool read_word_sep(FILE* f, char* b, size_t cap)
+{
+    size_t len = 0;
+    int c = fgetc(f);
+    while ((c != ',') && (c != EOF))
+    {
+        if (len + 1 < cap) b[len++] = (char)c;
+        c = fgetc(f);
+    }
+
+    b[len] = '\0';
+    return c == ',';
+}
+
+template<size_t N>
+static bool read_word_sep(FILE* f, char (&b)[N])
+{
+    return read_word_sep(f, b, N);
 }
 
 static bool rc2json(const char* a_filename)
@@ -156,6 +184,7 @@ static bool rc2json(const char* a_filename)
         return false;
     }
 
+    std::unique_ptr<FILE, decltype(&fclose)> in_guard(in_stream, &fclose);
     bool need_del_sep = false;
 
     fseek(in_stream, 0, SEEK_SET);
@@ -176,23 +205,22 @@ static bool rc2json(const char* a_filename)
     struct controlinfo_tag
     {
         std::vector<std::string> style, exstyle;
-        char type[100];
-        char classname[100];
-        char title[100];
-        uint16_t id;
-        uint32_t left, top, width, height;
+        char type[100]{};
+        char classname[100]{};
+        char title[100]{};
+        uint16_t id{};
+        uint32_t left{}, top{}, width{}, height{};
     };
 
     struct dialoginfo_tag
     {
         std::vector<std::string> style, exstyle;
-        char title[100];
-        uint32_t width, height;
-        char fontname[100];
-        uint32_t fontsize, weight, italic;
+        char title[100]{};
+        uint32_t width{}, height{};
+        char fontname[100]{};
+        uint32_t fontsize{}, weight{}, italic{};
         std::vector<controlinfo_tag> controls;
     } dialoginfo;
-    ZeroMemory(&dialoginfo, sizeof(dialoginfo_tag));
 
     read_words(in_stream, szWord);
     read_words(in_stream, szWord);
@@ -201,8 +229,14 @@ static bool rc2json(const char* a_filename)
     read_words(in_stream, szWord);
     dialoginfo.height = strtoul(szWord, nullptr, 10);
     
-    while(_stricmp(szWord, "STYLE"))
-        read_words(in_stream, szWord);
+    while (_stricmp(szWord, "STYLE"))
+    {
+        if (!read_words(in_stream, szWord))
+        {
+            std::cout << "ERROR: no STYLE in rcdata\n";
+            return false;
+        }
+    }
 
 	if (!_stricmp(szWord, "STYLE"))
 	{
@@ -263,7 +297,7 @@ static bool rc2json(const char* a_filename)
 
     if (!_stricmp(szWord, "CLASS"))
     {
-        fgets(szWord, 512, in_stream);
+        fgets(szWord, sizeof(szWord), in_stream);
         read_words(in_stream, szWord);
     }
 
@@ -279,7 +313,7 @@ static bool rc2json(const char* a_filename)
 
     if (!_stricmp(szWord, "LANGUAGE"))
     {
-        fgets(szWord, 512, in_stream);
+        fgets(szWord, sizeof(szWord), in_stream);
         
         read_words(in_stream, szWord);
     }
@@ -312,13 +346,13 @@ static bool rc2json(const char* a_filename)
 
     for (;;)
     {
-        if (szWord[0] == '}') break;
-        
-        ZeroMemory(&controlinfo, sizeof(controlinfo_tag));
+        if (!szWord[0] || (szWord[0] == '}')) break;
+
+        controlinfo = {};
 
         if (!_stricmp(szWord, "CONTROL"))
         {
-            strcpy_s(controlinfo.type, szWord);
+            strncpy_s(controlinfo.type, szWord, _TRUNCATE);
 
             auto pos = ftell(in_stream);
             read_words(in_stream, szWord);
@@ -328,7 +362,7 @@ static bool rc2json(const char* a_filename)
                 fseek(in_stream, pos, SEEK_SET);
 
                 read_word_sep(in_stream, szWord);
-                strcpy_s(controlinfo.title, trim(szWord).c_str());
+                strncpy_s(controlinfo.title, trim(szWord).c_str(), _TRUNCATE);
   
                 read_words(in_stream, szWord);
 
@@ -338,7 +372,7 @@ static bool rc2json(const char* a_filename)
                 controlinfo.id = (uint16_t)strtoul(szWord, nullptr, 10);
 
             read_words(in_stream, szWord);
-            strcpy_s(controlinfo.classname, trim(szWord).c_str());
+            strncpy_s(controlinfo.classname, trim(szWord).c_str(), _TRUNCATE);
 
             pos = ftell(in_stream);
             read_words(in_stream, szWord);
@@ -419,7 +453,7 @@ static bool rc2json(const char* a_filename)
         {
             auto it_invalid = mapStdControlTypeInvalid.find(szWord);
             if (it_invalid == mapStdControlTypeInvalid.end())   
-                strcpy_s(controlinfo.type, szWord);
+                strncpy_s(controlinfo.type, szWord, _TRUNCATE);
             else
                 strcpy_s(controlinfo.type, it_invalid->second.c_str());
 
@@ -430,7 +464,7 @@ static bool rc2json(const char* a_filename)
                 fseek(in_stream, pos, SEEK_SET);
 
                 read_word_sep(in_stream, szWord);
-                strcpy_s(controlinfo.title, trim(szWord).c_str());
+                strncpy_s(controlinfo.title, trim(szWord).c_str(), _TRUNCATE);
 
                 read_words(in_stream, szWord);
                 controlinfo.id = (uint16_t)strtoul(szWord, nullptr, 10);
@@ -524,7 +558,7 @@ static bool rc2json(const char* a_filename)
         }
     }
 
-    fclose(in_stream);
+    in_guard.reset();
 
     if (szWord[0] != '}')
     {

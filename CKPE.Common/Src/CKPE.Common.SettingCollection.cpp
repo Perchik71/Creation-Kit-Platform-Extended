@@ -49,8 +49,11 @@ namespace CKPE
 
 		CustomSettingCollection::~CustomSettingCollection()
 		{
-			if (!_fileName)
+			if (_fileName)
+			{
 				delete _fileName;
+				_fileName = nullptr;
+			}
 		}
 
 		void CustomSettingCollection::Open(const std::string& filename) noexcept(true)
@@ -156,6 +159,27 @@ namespace CKPE
 
 		using _MTomlbase = toml::result<toml::basic_value<toml::type_config>, std::vector<toml::error_info>>;
 		using _PMTomlbase = _MTomlbase*;
+
+		// Typed assignment keeps an existing key's comments and format.
+		template<typename T>
+		static toml::value* UpsertTomlValue(toml::value& root, const std::string& section,
+			const std::string& option, T&& val)
+		{
+			if (!root.is_table())
+				return nullptr;
+
+			auto& sections = root.as_table();
+			auto it = sections.find(section);
+			if (it == sections.end())
+				it = sections.emplace(section, toml::table{}).first;
+
+			if (!it->second.is_table())
+				return nullptr;
+
+			auto& slot = it->second.as_table()[option];
+			slot = std::forward<T>(val);
+			return &slot;
+		}
 
 		TOMLSettingCollection::TOMLStructure::~TOMLStructure() noexcept(true)
 		{
@@ -574,36 +598,8 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotBool))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = value;
-						else
-						{
-							toml::value v(value);
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, value))
+				return;
 
 			MarkNeedSave();
 		}
@@ -613,38 +609,9 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotChar))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						char ch[2] = { value, '\0' };
-
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = ch;
-						else
-						{
-							toml::value v(ch);
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			char ch[2] = { value, '\0' };
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, ch))
+				return;
 
 			MarkNeedSave();
 		}
@@ -655,36 +622,8 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotInteger))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = value;
-						else
-						{
-							toml::value v(value);
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, value))
+				return;
 
 			MarkNeedSave();
 		}
@@ -695,36 +634,8 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotUnsignedInteger))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = value;
-						else
-						{
-							toml::value v(value);
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, value))
+				return;
 
 			MarkNeedSave();
 		}
@@ -735,43 +646,11 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotHexadecimal))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLSection.contains(option))
-						{
-							auto& TOMLValue = TOMLData[section][option];
-							TOMLValue.as_integer_fmt().fmt = toml::integer_format::hex;
-							TOMLValue.as_integer() = value;
-						}
-						else
-						{
-							toml::value v(value);
-							v.as_integer_fmt().fmt = toml::integer_format::hex;
-							v.as_integer() = value;
+			auto TOMLValue = UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, value);
+			if (!TOMLValue)
+				return;
 
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			TOMLValue->as_integer_fmt().fmt = toml::integer_format::hex;
 
 			MarkNeedSave();
 		}
@@ -782,36 +661,8 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotFloat))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = value;
-						else
-						{
-							toml::value v(value);
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, value))
+				return;
 
 			MarkNeedSave();
 		}
@@ -822,34 +673,8 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotColorRGB))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						auto v = toml::array{ (unsigned long)value.r, (unsigned long)value.g, (unsigned long)value.b };
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = std::move(v);
-						else
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, toml::array{ (unsigned long)value.r, (unsigned long)value.g, (unsigned long)value.b }))
+				return;
 
 			MarkNeedSave();
 		}
@@ -860,35 +685,10 @@ namespace CKPE
 			if (!IsOpen() || (GetOptionTypeByName(option) != sotColorRGBA))
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						auto v = toml::array{ (unsigned long)value.r, (unsigned long)value.g,
-								(unsigned long)value.b, (unsigned long)value.a };
-						if (TOMLSection.contains(option))
-							TOMLSection[option] = std::move(v);
-						else
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			auto v = toml::array{ (unsigned long)value.r, (unsigned long)value.g,
+				(unsigned long)value.b, (unsigned long)value.a };
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, std::move(v)))
+				return;
 
 			MarkNeedSave();
 		}
@@ -899,36 +699,8 @@ namespace CKPE
 			if (!IsOpen()/* || (GetOptionTypeByName(option) != sotString)*/)
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLData.contains(option))
-							TOMLSection[option] = StringUtils::Trim(value);
-						else
-						{
-							toml::value v(StringUtils::Trim(value));
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, StringUtils::Trim(value)))
+				return;
 
 			MarkNeedSave();
 		}
@@ -939,36 +711,8 @@ namespace CKPE
 			if (!IsOpen()/* || (GetOptionTypeByName(option) != sotString)*/)
 				return;
 
-			bool error = false;
-			auto& TOMLData = _PMTomlbase(_tomlData.data)->unwrap();
-			if (TOMLData.is_table())
-			{
-			find_section:
-				if (TOMLData.contains(section))
-				{
-					auto& TOMLSection = TOMLData[section];
-					if (TOMLSection.is_table())
-					{
-						if (TOMLData.contains(option))
-							TOMLSection[option] = StringUtils::Trim(StringUtils::Utf16ToUtf8(value));
-						else
-						{
-							toml::value v(StringUtils::Trim(StringUtils::Utf16ToUtf8(value)));
-							TOMLSection.as_table().insert(std::make_pair(option, std::move(v)));
-						}
-					}
-					else return;
-				}
-				else
-				{
-					if (error) return;
-					error = true;
-					toml::value v(toml::table{});
-					TOMLData.as_table().insert(std::make_pair(option, std::move(v)));
-					goto find_section;
-				}
-			}
-			else return;
+			if (!UpsertTomlValue(_PMTomlbase(_tomlData.data)->unwrap(), section, option, StringUtils::Trim(StringUtils::Utf16ToUtf8(value))))
+				return;
 
 			MarkNeedSave();
 		}
@@ -990,18 +734,18 @@ namespace CKPE
 					throw RuntimeError("Out of memory");
 
 				// TOML fixed CR\LF mode
-				if ((buff[(size_t)buffSize - 2] == '\r') && (buff[(size_t)buffSize - 1] == '\n'))
+				if ((buffSize >= 2) && (buff[(size_t)buffSize - 2] == '\r') && (buff[(size_t)buffSize - 1] == '\n'))
 					buff[(size_t)buffSize - 2] = '\0';
 				else
 					buff[buffSize] = '\0';
 
-				_tomlData.data = (void*)(new _MTomlbase(toml::try_parse_str((char*)buff, toml::spec::v(1, 1, 0))));
-				if (!_PMTomlbase(_tomlData.data)->is_ok())
+				auto parsed = std::make_unique<_MTomlbase>(toml::try_parse_str((char*)buff, toml::spec::v(1, 1, 0)));
+				if (!parsed->is_ok())
 				{
 					auto serr = std::format(L"Error parsing the settings file \"{}\".", filename);
-					if (_PMTomlbase(_tomlData.data)->is_err())
+					if (parsed->is_err())
 					{
-						auto& err = _PMTomlbase(_tomlData.data)->as_err();
+						auto& err = parsed->as_err();
 						if (err.size()) serr += L"\n";
 						for (size_t i = 0; i < err.size(); i++)
 						{
@@ -1016,6 +760,8 @@ namespace CKPE
 					return false;
 				}
 
+				delete _PMTomlbase(_tomlData.data);
+				_tomlData.data = parsed.release();
 				*_fileName = filename;
 				_needSaves = false;
 			}
@@ -1320,14 +1066,14 @@ namespace CKPE
 				if (_stricmp(INIValue.first.c_str(), option.c_str()))
 					continue;
 
-				INISettingCollection::color_value c;
-				if (!INIValue.second.empty())
-					return c;
+				if (INIValue.second.empty())
+					return def;
 
 				uint32_t a[3]{};
 				if (sscanf(INIValue.second.c_str(), "%u,%u,%u", &a[0], &a[1], &a[2]) != 3)
-					return c;
+					return def;
 
+				INISettingCollection::color_value c{};
 				c.r = a[0];
 				c.g = a[1];
 				c.b = a[2];
@@ -1353,14 +1099,14 @@ namespace CKPE
 				if (_stricmp(INIValue.first.c_str(), option.c_str()))
 					continue;
 
-				INISettingCollection::color_value c;
-				if (!INIValue.second.empty())
-					return c;
+				if (INIValue.second.empty())
+					return def;
 
 				uint32_t a[4]{};
 				if (sscanf(INIValue.second.c_str(), "%u,%u,%u,%u", &a[0], &a[1], &a[2], &a[3]) != 4)
-					return c;
+					return def;
 
+				INISettingCollection::color_value c{};
 				c.r = a[0];
 				c.g = a[1];
 				c.b = a[2];
@@ -1626,7 +1372,7 @@ namespace CKPE
 					if (_stricmp(INIValue.first.c_str(), option.c_str()))
 						continue;
 
-					INIValue.second = value.empty() ? StringUtils::Trim(value) : "";
+					INIValue.second = !value.empty() ? StringUtils::Trim(value) : "";
 					MarkNeedSave();
 					return;
 				}
@@ -1649,7 +1395,7 @@ namespace CKPE
 					if (_stricmp(INIValue.first.c_str(), option.c_str()))
 						continue;
 
-					INIValue.second = value.empty() ? StringUtils::Trim(StringUtils::Utf16ToUtf8(value)) : "";
+					INIValue.second = !value.empty() ? StringUtils::Trim(StringUtils::Utf16ToUtf8(value)) : "";
 					MarkNeedSave();
 					return;
 				}
@@ -1663,18 +1409,24 @@ namespace CKPE
 				if (!PathUtils::FileExists(filename))
 					throw RuntimeError(L"Error the settings file \"{}\" no found.", filename);
 
-				MemoryStream stream ;
+				// StringStream keeps the buffer NUL-terminated for strtok_s.
+				StringStream stream;
 				if (!stream.LoadFromFile(filename))
 					throw RuntimeError(L"Error reading the settings file \"{}\".", filename);
 
-				auto buff = stream.Data();
+				auto buff = stream.String();
 				auto buffSize = stream.GetSize();
 				if (!buff || !buffSize)
 					throw RuntimeError("Out of memory");
 
-				_iniData.data = new INIStructure::_Mbase;
-				if (!DoOpenSerialization((const char*)buff, (size_t)buffSize))
+				auto previous = std::exchange(_iniData.data, new INIStructure::_Mbase);
+				if (!DoOpenSerialization(buff, (size_t)buffSize))
+				{
+					delete std::exchange(_iniData.data, previous);
 					throw RuntimeError(L"Error reading the settings file \"{}\".", filename);
+				}
+
+				delete previous;
 
 				*_fileName = filename;
 				_needSaves = false;

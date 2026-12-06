@@ -65,19 +65,10 @@ namespace CKPE
 				if (version->CommLibVersionRequired)
 				{
 					auto ver = Common::Interface::GetSingleton()->GetVersionDLL();
+					auto req = Version::unpack(version->CommLibVersionRequired);
 
-					auto ver_major = GET_EXE_VERSION_EX_MAJOR(version->CommLibVersionRequired);
-					auto ver_minor = GET_EXE_VERSION_EX_MINOR(version->CommLibVersionRequired);
-					auto ver_build = GET_EXE_VERSION_EX_BUILD(version->CommLibVersionRequired);
-
-					auto ver_commlib_major = ver.major();
-					auto ver_commlib_minor = ver.minor();
-					auto ver_commlib_build = ver.build();
-
-					if (ver_commlib_major < ver_major)
-						return L"disabled, commlib needs a newer one";
-					else if ((ver_major == ver_commlib_major) &&
-						((ver_minor < ver_commlib_minor) || (ver_build < ver_commlib_build)))
+					// The revision field is not part of the CommLib compatibility contract.
+					if (Version(ver.major(), ver.minor(), ver.build()) < Version(req.major(), req.minor(), req.build()))
 						return L"disabled, commlib needs a newer one";
 				}
 
