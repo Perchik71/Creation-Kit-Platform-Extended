@@ -93,24 +93,42 @@ namespace CKPE
 		constexpr COLORREF kDockingHoverFillColor = RGB(53, 92, 133);
 		constexpr COLORREF kDockingHoverBorderColor = RGB(126, 161, 196);
 
+		static void CKPE_CDockingRemoveWindowState(HWND hwnd) noexcept(true)
+		{
+			if (!hwnd)
+				return;
+
+			s_AnchorLastRect.erase(hwnd);
+			CKPE_AnchorDockedPanels.erase(hwnd);
+
+			for (auto& entry : CKPE_AnchorDockedPanels)
+				CKPE_CDockingPruneAnchorPanels(entry.first, hwnd);
+		}
+
 		static void CKPE_CDockingHoverPaintBorder(HWND hWnd) noexcept(true)
 		{
 			PAINTSTRUCT ps{};
 			auto hDC = BeginPaint(hWnd, std::addressof(ps));
+			if (!hDC)
+				return;
 
 			RECT rc{};
 			GetClientRect(hWnd, std::addressof(rc));
 
 			constexpr int kBorderWidth = 3;
-			auto pen = CreatePen(PS_INSIDEFRAME, kBorderWidth, kDockingHoverBorderColor);
-			auto oldPen = reinterpret_cast<HPEN>(SelectObject(hDC, pen));
-			auto oldBrush = reinterpret_cast<HBRUSH>(SelectObject(hDC, GetStockObject(NULL_BRUSH)));
+			auto pen = ::CreatePen(PS_INSIDEFRAME, kBorderWidth, kDockingHoverBorderColor);
+			auto brush = ::CreateSolidBrush(kDockingHoverFillColor);
 
+			auto oldPen = reinterpret_cast<HPEN>(SelectObject(hDC, pen));
+			auto oldBrush = reinterpret_cast<HBRUSH>(SelectObject(hDC, brush));
+
+			// Заливка и скруглённая рамка рисуются за один вызов GDI без промежуточного стирания фона
 			RoundRect(hDC, rc.left, rc.top, rc.right, rc.bottom, kDockingHoverCornerRadius * 2, kDockingHoverCornerRadius * 2);
 
 			SelectObject(hDC, oldBrush);
 			SelectObject(hDC, oldPen);
-			DeleteObject(pen);
+			if (brush) DeleteObject(brush);
+			if (pen) DeleteObject(pen);
 
 			EndPaint(hWnd, std::addressof(ps));
 		}
@@ -132,11 +150,12 @@ namespace CKPE
 				SetWindowLongPtrA(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(lpCreateStruct->lpCreateParams));
 				return S_OK;
 			}
+			case WM_ERASEBKGND:
+				// Запрещаем Windows стирать фон перед WM_PAINT — это главная причина мерцания
+				return 1;
 			case WM_PAINT:
 				CKPE_CDockingHoverPaintBorder(hWnd);
-				break;
-			case WM_DESTROY:
-				break;
+				return 0;
 			default:
 				break;
 			}
@@ -144,24 +163,31 @@ namespace CKPE
 			return DefWindowProcA(hWnd, uMsg, wParam, lParam);
 		};
 
-		DockingHoverWindow::DockingHoverWindow() : DockingWindow()
+		DockingHoverWindow::DockingHoverWindow() : 
+			DockingWindow()
 		{
-			WNDCLASSA wc{ 0 };
+			auto hInstance = GetModuleHandleA(nullptr);
+			_hBrush = ::CreateSolidBrush(kDockingHoverFillColor);
 
-			wc.hbrBackground = ::CreateSolidBrush(kDockingHoverFillColor);
-			wc.hCursor = LoadCursorA(nullptr, MAKEINTRESOURCEA(32654));
-			wc.hInstance = GetModuleHandleA(nullptr);
-			wc.lpszClassName = DOCKING_HOVER_CLASSNAME;
-			wc.style = CS_VREDRAW | CS_HREDRAW;
-			wc.lpfnWndProc = std::addressof(CKPE_CDockingHoverProc);
+			WNDCLASSA existing{};
+			if (!GetClassInfoA(hInstance, DOCKING_HOVER_CLASSNAME, &existing))
+			{
+				WNDCLASSA wc{};
+				wc.hbrBackground = reinterpret_cast<HBRUSH>(_hBrush);
+				wc.hCursor = LoadCursorA(nullptr, MAKEINTRESOURCEA(32654));
+				wc.hInstance = hInstance;
+				wc.lpszClassName = DOCKING_HOVER_CLASSNAME;
+				wc.style = CS_VREDRAW | CS_HREDRAW;
+				wc.lpfnWndProc = std::addressof(CKPE_CDockingHoverProc);
 
-			if (!RegisterClassA(&wc))
-				_FATALERROR_EX("DockingHoverWindow::RegisterClassA() return failed \"{}\""sv, 
-					ErrorHandler::GetSystemMessageUTF8(GetLastError()));
+				if (!RegisterClassA(&wc))
+					_FATALERROR_EX("DockingHoverWindow::RegisterClassA() return failed \"{}\""sv,
+						ErrorHandler::GetSystemMessageUTF8(GetLastError()));
+			}
 
 			_Wnd = reinterpret_cast<std::uintptr_t>(CreateWindowExA(WS_EX_LAYERED | WS_EX_APPWINDOW | WS_EX_TOPMOST |
 				WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
-				DOCKING_HOVER_CLASSNAME, "", WS_POPUP, 200, 150, 100, 110, nullptr, nullptr, wc.hInstance, this));
+				DOCKING_HOVER_CLASSNAME, "", WS_POPUP, 200, 150, 100, 110, nullptr, nullptr, hInstance, this));
 			if (!_Wnd)
 				_FATALERROR_EX("DockingHoverWindow::CreateWindowExA() return failed \"{}\""sv,
 					ErrorHandler::GetSystemMessageUTF8(GetLastError()));
@@ -171,32 +197,71 @@ namespace CKPE
 
 		DockingHoverWindow::~DockingHoverWindow()
 		{
-			DestroyWindow(reinterpret_cast<HWND>(_Wnd));
+			if (_Wnd)
+			{
+				DestroyWindow(reinterpret_cast<HWND>(_Wnd));
+				_Wnd = 0;
+			}
+
 			UnregisterClassA(DOCKING_HOVER_CLASSNAME, GetModuleHandleA(nullptr));
+
+			if (_hBrush)
+			{
+				DeleteObject(reinterpret_cast<HBRUSH>(_hBrush));
+				_hBrush = nullptr;
+			}
 		}
 
 		void DockingHoverWindow::Show() const noexcept(true)
 		{
-			SetWindowPos(reinterpret_cast<HWND>(_Wnd), HWND_TOPMOST, 0, 0, 0, 0, 
+			if (_Visible)
+				return;
+
+			_Visible = true;
+			SetWindowPos(reinterpret_cast<HWND>(_Wnd), HWND_TOPMOST, 0, 0, 0, 0,
 				SWP_SHOWWINDOW | SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
-			UpdateWindow(reinterpret_cast<HWND>(_Wnd));
 		}
 
 		void DockingHoverWindow::Show(std::int32_t x, std::int32_t y, std::int32_t wx, std::int32_t wy) const noexcept(true)
 		{
-			CKPE_CDockingHoverApplyRoundRegion(reinterpret_cast<HWND>(_Wnd), wx - x, wy - y);
-			SetWindowPos(reinterpret_cast<HWND>(_Wnd), HWND_TOPMOST, x, y, wx - x, wy - y, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+			const CRECT next{ x, y, wx, wy };
+			if (_Visible && (_Last == next))
+				return;
+
+			const bool sizeChanged = (_Last.Width != next.Width) || (_Last.Height != next.Height);
+			_Last = next;
+
+			auto hWnd = reinterpret_cast<HWND>(_Wnd);
+
+			if (sizeChanged || !_Visible)
+				CKPE_CDockingHoverApplyRoundRegion(hWnd, next.Width, next.Height);
+
+			UINT flags = SWP_NOACTIVATE;
+			if (!_Visible)
+			{
+				flags |= SWP_SHOWWINDOW;
+				_Visible = true;
+			}
+
+			SetWindowPos(hWnd, HWND_TOPMOST, next.Left, next.Top, next.Width, next.Height, flags);
+
+			if (sizeChanged)
+				InvalidateRect(hWnd, nullptr, FALSE);
 		}
 
 		void DockingHoverWindow::Hide() const noexcept(true)
 		{
+			if (!_Visible)
+				return;
+
+			_Visible = false;
+			_Last = { 0, 0, 0, 0 };
 			ShowWindow(reinterpret_cast<HWND>(_Wnd), SW_HIDE);
 		}
 
 		void DockingHoverWindow::Move(std::int32_t x, std::int32_t y, std::int32_t wx, std::int32_t wy) const noexcept(true)
 		{
-			CKPE_CDockingHoverApplyRoundRegion(reinterpret_cast<HWND>(_Wnd), wx - x, wy - y);
-			SetWindowPos(reinterpret_cast<HWND>(_Wnd), HWND_TOPMOST, x, y, wx - x, wy - y, 0);
+			Show(x, y, wx, wy);
 		}
 
 		DockingWindow* DockingHoverWindow::GetLinkWindow() const noexcept(true)
@@ -291,7 +356,7 @@ namespace CKPE
 					auto style = GetWindowLongA(hwnd, GWL_STYLE);
 					if ((style & CCS_VERT) == CCS_VERT)
 					{
-						if ((style & CCS_BOTTOM) == CCS_TOP)
+						if ((style & CCS_BOTTOM) != CCS_BOTTOM)
 							usable->left = std::max(usable->left, childRect.right);
 						else
 							usable->right -= childRect.right - childRect.left;
@@ -920,12 +985,16 @@ namespace CKPE
 			}
 			case WM_NCLBUTTONDOWN:
 			{
-
 				if ((wParam == HTCAPTION) && !pFrame->HasFlag(DockingFrameWindow::EF_ANCHOR))
 				{
 					CKPE_DockInfo.MousePos.x = GET_X_LPARAM(lParam);
 					CKPE_DockInfo.MousePos.y = GET_Y_LPARAM(lParam);
 					CKPE_DockInfo.DraggingDockWnd = hWnd;
+
+					// Если панель была пристыкована — отстыковываем её перед началом перетаскивания,
+					// чтобы DefSubclassProc запустил системный цикл перемещения (WM_MOVING / WM_EXITSIZEMOVE).
+					if (pFrame->HasDocking())
+						pFrame->Undock();
 
 					for (auto& entry : CKPE_AnchorDockedPanels)
 					{
@@ -934,9 +1003,6 @@ namespace CKPE
 					}
 
 					GetWindowRect(hWnd, std::addressof(CKPE_DockInfo.DragRecPlacement));
-
-					if (pFrame->HasDocking())
-						return S_OK;
 				}
 
 				break;
@@ -1012,8 +1078,10 @@ namespace CKPE
 			if (HasFlag(EF_DOCKSTYLES))
 			{
 				auto w = reinterpret_cast<HWND>(_Wnd);
-				SetWindowLongA(w, GWL_EXSTYLE, _OldExStyles);
-				SetWindowLongA(w, GWL_STYLE, _OldStyles);
+				SetWindowLongPtrA(w, GWL_EXSTYLE, static_cast<LONG_PTR>(_OldExStyles));
+				SetWindowLongPtrA(w, GWL_STYLE, static_cast<LONG_PTR>(_OldStyles));
+				SetWindowPos(w, nullptr, 0, 0, 0, 0,
+					SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 				RedrawWindow(w, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
 				ShowWindow(w, SW_SHOWNORMAL);
 				SetForegroundWindow(w);
@@ -1026,8 +1094,10 @@ namespace CKPE
 			if (!HasFlag(EF_DOCKSTYLES))
 			{
 				auto w = reinterpret_cast<HWND>(_Wnd);
-				SetWindowLongA(w, GWL_EXSTYLE, WS_EX_TOOLWINDOW);
-				SetWindowLongA(w, GWL_STYLE, (_OldStyles & ~WS_POPUP) | WS_CHILD);
+				SetWindowLongPtrA(w, GWL_EXSTYLE, WS_EX_TOOLWINDOW);
+				SetWindowLongPtrA(w, GWL_STYLE, static_cast<LONG_PTR>((_OldStyles & ~WS_POPUP) | WS_CHILD));
+				SetWindowPos(w, nullptr, 0, 0, 0, 0,
+					SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 				RedrawWindow(w, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
 				SetFlag(EF_DOCKSTYLES);
 			}
@@ -1049,15 +1119,15 @@ namespace CKPE
 			if (hWnd && IsWindow(w))
 			{
 				auto Result = SetWindowSubclass(w, CKPE_CDockingFrameProc,
-					reinterpret_cast<DWORD_PTR>(&CKPE_CDockingFrameProc), reinterpret_cast<DWORD_PTR>(this));
-				
-				char szBuf[200];
-				GetWindowTextA(w, szBuf, 200);
+					reinterpret_cast<UINT_PTR>(&CKPE_CDockingFrameProc), reinterpret_cast<DWORD_PTR>(this));
+
+				char szBuf[200]{};
+				GetWindowTextA(w, szBuf, sizeof(szBuf));
 
 				if (Result)
 				{
-					_OldStyles = GetWindowLongA(w, GWL_STYLE);
-					_OldExStyles = GetWindowLongA(w, GWL_EXSTYLE);
+					_OldStyles = static_cast<std::uintptr_t>(GetWindowLongPtrA(w, GWL_STYLE));
+					_OldExStyles = static_cast<std::uintptr_t>(GetWindowLongPtrA(w, GWL_EXSTYLE));
 
 					SetPropA(w, DOCKING_FRAME, this);
 
@@ -1129,30 +1199,42 @@ namespace CKPE
 
 		bool DockingRootWindow::SetWindow(std::uintptr_t hWnd) noexcept(true)
 		{
-			auto w = reinterpret_cast<HWND>(_Wnd);
-			if (IsWindow(w))
+			auto newWnd = reinterpret_cast<HWND>(hWnd);
+			if (!hWnd || !IsWindow(newWnd))
+				return false;
+
+			// Если корневое окно уже было привязано — корректно снимаем старый сабклассинг
+			if (_Wnd)
 			{
-				_Wnd = hWnd;
-
-				auto Result = SetWindowSubclass(w, CKPE_CDockingFrameProc,
-					reinterpret_cast<DWORD_PTR>(&CKPE_CDockingFrameProc), reinterpret_cast<DWORD_PTR>(this));
-
-				if (Result)
+				auto oldWnd = reinterpret_cast<HWND>(_Wnd);
+				if (IsWindow(oldWnd))
 				{
-					_OldStyles = GetWindowLongA(w, GWL_STYLE);
-					_OldExStyles = GetWindowLongA(w, GWL_EXSTYLE);
-
-					SetPropA(w, DOCKING_FRAME, this);
-
-					_MESSAGE("Docking Root Window created"sv);
+					RemovePropA(oldWnd, DOCKING_FRAME);
+					RemoveWindowSubclass(oldWnd, CKPE_CDockingFrameProc,
+						reinterpret_cast<UINT_PTR>(&CKPE_CDockingFrameProc));
+					RestoreWindowStyles();
 				}
-				else
-					_ERROR("Docking Root Window failed"sv);
-
-				return Result;
+				CKPE_CDockingRemoveWindowState(oldWnd);
+				_Wnd = 0;
 			}
 
-			return false;
+			auto Result = SetWindowSubclass(newWnd, CKPE_CDockingFrameProc,
+				reinterpret_cast<UINT_PTR>(&CKPE_CDockingFrameProc), reinterpret_cast<DWORD_PTR>(this));
+
+			if (Result)
+			{
+				_Wnd = hWnd;
+				_OldStyles = static_cast<std::uintptr_t>(GetWindowLongPtrA(newWnd, GWL_STYLE));
+				_OldExStyles = static_cast<std::uintptr_t>(GetWindowLongPtrA(newWnd, GWL_EXSTYLE));
+
+				SetPropA(newWnd, DOCKING_FRAME, this);
+
+				_MESSAGE("Docking Root Window created"sv);
+			}
+			else
+				_ERROR("Docking Root Window failed"sv);
+
+			return Result;
 		}
 
 		DockingManager::DockingManager() : _Container(new std::map<std::uintptr_t, DockingFrameWindow*>),
@@ -1177,39 +1259,47 @@ namespace CKPE
 				return;
 
 			for (auto& i : *_Container)
+			{
+				CKPE_CDockingRemoveWindowState(reinterpret_cast<HWND>(i.first));
 				if (i.second)
 					delete i.second;
+			}
 
 			_Container->clear();
 		}
 
 		bool DockingManager::AddWindow(std::uintptr_t hWnd, std::uint32_t style) noexcept(true)
 		{
-			ScopeCriticalSection lock(_Guard);
+			HWND anchorToRestore = nullptr;
 
-			if (!_Container || !IsWindow(reinterpret_cast<HWND>(hWnd)) || _Container->contains(hWnd))
-				return false;
-
-			DockingFrameWindow* DockWnd = nullptr;
-
-			switch (style)
 			{
-			case E_FRAME:
-				DockWnd = new DockingFrameWindow(hWnd);
-				break;
-			case E_ANCHOR:
-			{
-				DockWnd = new DockingFrameWindow(hWnd);
-				DockWnd->SetFlag(DockingFrameWindow::EF_ANCHOR);
-				break;
-			}
-			default:
-				break;
-			}
+				ScopeCriticalSection lock(_Guard);
 
-			if (DockWnd)
-			{
-				_Container->insert({hWnd, DockWnd });
+				if (!_Container || !IsWindow(reinterpret_cast<HWND>(hWnd)) || _Container->contains(hWnd))
+					return false;
+
+				DockingFrameWindow* DockWnd = nullptr;
+
+				switch (style)
+				{
+				case E_FRAME:
+					DockWnd = new DockingFrameWindow(hWnd);
+					break;
+				case E_ANCHOR:
+				{
+					DockWnd = new DockingFrameWindow(hWnd);
+					DockWnd->SetFlag(DockingFrameWindow::EF_ANCHOR);
+					break;
+				}
+				default:
+					break;
+				}
+
+				if (!DockWnd)
+					return false;
+
+				_Container->insert({ hWnd, DockWnd });
+
 				if (style == E_FRAME)
 				{
 					for (auto& entry : *_Container)
@@ -1217,16 +1307,17 @@ namespace CKPE
 						if (entry.second && entry.second->HasFlag(DockingFrameWindow::EF_ANCHOR) &&
 							entry.second->HasFlag(DockingFrameWindow::EF_LAYOUT_SWEPT))
 						{
-							CKPE_CDockingTryRestoreSavedZone(reinterpret_cast<HWND>(entry.first), reinterpret_cast<HWND>(hWnd));
+							anchorToRestore = reinterpret_cast<HWND>(entry.first);
 							break;
 						}
 					}
 				}
-
-				return true;
 			}
 
-			return false;
+			if (anchorToRestore && IsWindow(anchorToRestore) && IsWindow(reinterpret_cast<HWND>(hWnd)))
+				CKPE_CDockingTryRestoreSavedZone(anchorToRestore, reinterpret_cast<HWND>(hWnd));
+
+			return true;
 		}
 
 		bool DockingManager::RemoveWindow(std::uintptr_t hWnd) noexcept(true)
@@ -1239,6 +1330,8 @@ namespace CKPE
 			auto it = _Container->find(hWnd);
 			if (it == _Container->end())
 				return false;
+
+			CKPE_CDockingRemoveWindowState(reinterpret_cast<HWND>(hWnd));
 
 			if (it->second)
 				delete it->second;

@@ -13,6 +13,7 @@
 - [SSE] Added show/hide toolbar.
 - [SSE] Fixed invalid matrix perspective if the render window was attached at startup.
 - [SSE/FO4] Fixed broken docking if the window is reduced below an acceptable level.
+- [SSE/FO4] Common fixes module docking.
 
 ## SSE 0.6 b821
 - [SSE] Remove TAA, optimized FXAA. For more quality pics.

@@ -37,33 +37,35 @@ namespace CKPE
 		std::int32_t m_y{ 0 };
 	public:
 		constexpr CPOINT() noexcept(true) = default;
-		CPOINT(const std::int32_t x, const std::int32_t y) noexcept(true) : m_x(x), m_y(y) {}
-		CPOINT(const POINT& p) noexcept(true) : m_x(p.x), m_y(p.y) {}
-		CPOINT(const CPOINT& p) : m_x(p.m_x), m_y(p.m_y) {}
-		CPOINT& operator=(const POINT& p)
+		explicit constexpr CPOINT(const std::int32_t x, const std::int32_t y) noexcept(true) : m_x(x), m_y(y) {}
+		constexpr CPOINT(const POINT& p) noexcept(true) : m_x(p.x), m_y(p.y) {}
+		constexpr CPOINT(const CPOINT& p) : m_x(p.m_x), m_y(p.m_y) {}
+		constexpr CPOINT& operator=(const POINT& p)
 		{
 			m_x = p.x; m_y = p.y; return *this;
 		}
-		CPOINT& operator=(const CPOINT& p)
+		constexpr CPOINT& operator=(const CPOINT& p)
 		{
 			m_x = p.m_x; m_y = p.m_y; return *this;
 		}
 	public:
-		[[nodiscard]] inline std::int32_t GetX() const noexcept(true) { return m_x; }
-		[[nodiscard]] inline std::int32_t GetY() const noexcept(true) { return m_y; }
-		inline void SetX(const std::int32_t value) noexcept(true) { m_x = value; }
-		inline void SetY(const std::int32_t value) noexcept(true) { m_y = value; }
+		[[nodiscard]] constexpr std::int32_t GetX() const noexcept(true) { return m_x; }
+		[[nodiscard]] constexpr std::int32_t GetY() const noexcept(true) { return m_y; }
+		constexpr void SetX(const std::int32_t value) noexcept(true) { m_x = value; }
+		constexpr void SetY(const std::int32_t value) noexcept(true) { m_y = value; }
+
+		constexpr CPOINT Duplicate() const noexcept(true) { return *this; }
 	public:
-		[[nodiscard]] inline bool operator==(const POINT& p) const noexcept(true)
+		[[nodiscard]] constexpr bool operator==(const POINT& p) const noexcept(true)
 		{
 			return (p.x == m_x) && (p.y == m_y);
 		}
-		[[nodiscard]] inline bool operator==(const CPOINT& p) const noexcept(true)
+		[[nodiscard]] constexpr bool operator==(const CPOINT& p) const noexcept(true)
 		{
 			return (p.m_x == m_x) && (p.m_y == m_y);
 		}
-		[[nodiscard]] inline bool operator!=(const POINT& p) const noexcept(true) { return !(*this == p); }
-		[[nodiscard]] inline bool operator!=(const CPOINT& p) const noexcept(true) { return !(*this == p); }
+		[[nodiscard]] constexpr bool operator!=(const POINT& p) const noexcept(true) { return !(*this == p); }
+		[[nodiscard]] constexpr bool operator!=(const CPOINT& p) const noexcept(true) { return !(*this == p); }
 	public:
 		CKPE_PROPERTY(GetX, SetX) std::int32_t X;
 		CKPE_PROPERTY(GetY, SetY) std::int32_t Y;
@@ -79,53 +81,53 @@ namespace CKPE
 		std::int32_t m_bottom{ 0 };
 	public:
 		constexpr CRECT() noexcept(true) = default;
-		CRECT(const std::int32_t l, const std::int32_t t, const std::int32_t r, const std::int32_t b) noexcept(true) :
+		explicit constexpr CRECT(const std::int32_t l, const std::int32_t t, const std::int32_t r, const std::int32_t b) noexcept(true) :
 			m_left(l), m_top(t), m_right(r), m_bottom(b) {}
-		CRECT(const RECT& r) : m_left(r.left), m_top(r.top), m_right(r.right), m_bottom(r.bottom) {}
-		CRECT(const CRECT& r) : m_left(r.m_left), m_top(r.m_top), m_right(r.m_right), m_bottom(r.m_bottom) {}
-		CRECT& operator=(const RECT& r)
+		constexpr CRECT(const RECT& r) : m_left(r.left), m_top(r.top), m_right(r.right), m_bottom(r.bottom) {}
+		constexpr CRECT(const CRECT& r) : m_left(r.m_left), m_top(r.m_top), m_right(r.m_right), m_bottom(r.m_bottom) {}
+		constexpr CRECT& operator=(const RECT& r)
 		{
 			m_left = r.left; m_top = r.top; m_right = r.right; m_bottom = r.bottom; return *this;
 		}
-		CRECT& operator=(const CRECT& r)
+		constexpr CRECT& operator=(const CRECT& r)
 		{
 			m_left = r.m_left; m_top = r.m_top; m_right = r.m_right; m_bottom = r.m_bottom; return *this;
 		}
 	public:
-		[[nodiscard]] inline std::int32_t GetWidth() const noexcept(true) { return m_right - m_left; }
-		[[nodiscard]] inline std::int32_t GetHeight() const noexcept(true) { return m_bottom - m_top; }
-		[[nodiscard]] inline std::int32_t GetLeft() const noexcept(true) { return m_left; }
-		[[nodiscard]] inline std::int32_t GetTop() const noexcept(true) { return m_top; }
-		[[nodiscard]] inline std::int32_t GetRight() const noexcept(true) { return m_right; }
-		[[nodiscard]] inline std::int32_t GetBottom() const noexcept(true) { return m_bottom; }
-		inline void SetWidth(const std::int32_t value) noexcept(true) { m_right = value + m_left; }
-		inline void SetHeight(const std::int32_t value) noexcept(true) { m_bottom = value + m_top; }
-		inline void SetLeft(const std::int32_t value) noexcept(true) { m_right = GetWidth() + value; m_left = value; }
-		inline void SetTop(const std::int32_t value) noexcept(true) { m_bottom = GetHeight() + value; m_top = value; }
-		inline void SetRight(const std::int32_t value) noexcept(true) { m_right = value; }
-		inline void SetBottom(const std::int32_t value) noexcept(true) { m_bottom = value; }
+		[[nodiscard]] constexpr std::int32_t GetWidth() const noexcept(true) { return m_right - m_left; }
+		[[nodiscard]] constexpr std::int32_t GetHeight() const noexcept(true) { return m_bottom - m_top; }
+		[[nodiscard]] constexpr std::int32_t GetLeft() const noexcept(true) { return m_left; }
+		[[nodiscard]] constexpr std::int32_t GetTop() const noexcept(true) { return m_top; }
+		[[nodiscard]] constexpr std::int32_t GetRight() const noexcept(true) { return m_right; }
+		[[nodiscard]] constexpr std::int32_t GetBottom() const noexcept(true) { return m_bottom; }
+		constexpr void SetWidth(const std::int32_t value) noexcept(true) { m_right = value + m_left; }
+		constexpr void SetHeight(const std::int32_t value) noexcept(true) { m_bottom = value + m_top; }
+		constexpr void SetLeft(const std::int32_t value) noexcept(true) { m_right = GetWidth() + value; m_left = value; }
+		constexpr void SetTop(const std::int32_t value) noexcept(true) { m_bottom = GetHeight() + value; m_top = value; }
+		constexpr void SetRight(const std::int32_t value) noexcept(true) { m_right = value; }
+		constexpr void SetBottom(const std::int32_t value) noexcept(true) { m_bottom = value; }
 	public:
-		inline CRECT& Inflate(const std::int32_t x, const std::int32_t y) noexcept(true)
+		constexpr CRECT& Inflate(const std::int32_t x, const std::int32_t y) noexcept(true)
 		{
 			m_left -= x; m_top -= y; m_right += x; m_bottom += y; return *this;
 		}
-		inline CRECT& Offset(const std::int32_t x, const std::int32_t y) noexcept(true)
+		constexpr CRECT& Offset(const std::int32_t x, const std::int32_t y) noexcept(true)
 		{
 			m_left += x; m_top += y; m_right += x; m_bottom += y; return *this;
 		}
-		[[nodiscard]] inline bool IsEmpty() const noexcept(true) { return GetWidth() == 0 || GetHeight() == 0; }
-		inline CRECT Dublicate() const noexcept(true) { return *this; }
+		[[nodiscard]] constexpr bool IsEmpty() const noexcept(true) { return GetWidth() == 0 || GetHeight() == 0; }
+		constexpr CRECT Duplicate() const noexcept(true) { return *this; }
 	public:
-		[[nodiscard]] inline bool operator==(const RECT& r) const noexcept(true)
+		[[nodiscard]] constexpr bool operator==(const RECT& r) const noexcept(true)
 		{
-			return (r.left == Left) && (r.top == Top) && (r.right == Right) && (r.bottom == Bottom);
+			return (r.left == m_left) && (r.top == m_top) && (r.right == m_right) && (r.bottom == m_bottom);
 		}
-		[[nodiscard]] inline bool operator==(const CRECT& r) const noexcept(true)
+		[[nodiscard]] constexpr bool operator==(const CRECT& r) const noexcept(true)
 		{
-			return (r.Left == Left) && (r.Top == Top) && (r.Right == Right) && (r.Bottom == Bottom);
+			return (r.m_left == m_left) && (r.m_top == m_top) && (r.m_right == m_right) && (r.m_bottom == m_bottom);
 		}
-		[[nodiscard]] inline bool operator!=(const RECT& r) const noexcept(true) { return !(*this == r); }
-		[[nodiscard]] inline bool operator!=(const CRECT& r) const noexcept(true) { return !(*this == r); }
+		[[nodiscard]] constexpr bool operator!=(const RECT& r) const noexcept(true) { return !(*this == r); }
+		[[nodiscard]] constexpr bool operator!=(const CRECT& r) const noexcept(true) { return !(*this == r); }
 	public:
 		CKPE_PROPERTY(GetWidth, SetWidth) std::int32_t Width;
 		CKPE_PROPERTY(GetHeight, SetHeight) std::int32_t Height;

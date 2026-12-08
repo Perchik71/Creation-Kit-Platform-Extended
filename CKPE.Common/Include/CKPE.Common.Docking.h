@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <CKPE.Math.h>
 #include <CKPE.CriticalSection.h>
 #include <CKPE.Common.Common.h>
 #include <cstdint>
@@ -33,6 +34,9 @@ namespace CKPE
 			DockingHoverWindow& operator=(const DockingHoverWindow&) = delete;
 		protected:
 			DockingWindow* _link_wnd{ nullptr };
+			void* _hBrush{ nullptr };
+			mutable CRECT _Last{};
+			mutable bool _Visible{ false };
 		public:
 			DockingHoverWindow();
 			virtual ~DockingHoverWindow();
