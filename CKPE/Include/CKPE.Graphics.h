@@ -85,7 +85,7 @@ namespace CKPE
 		virtual bool LoadFromStream(Stream& stream) noexcept(true);
 		virtual bool SaveToStream(Stream& stream) const noexcept(true);
 		virtual void Assign(const Bitmap& bitmap) noexcept(true);
-		virtual void Resize(std::int32_t newWidth, std::int32_t newHeight) noexcept(true);
+		virtual bool Resize(std::int32_t newWidth, std::int32_t newHeight) noexcept(true);
 
 		Bitmap& operator=(const Bitmap& bitmap) noexcept(true);
 	public:

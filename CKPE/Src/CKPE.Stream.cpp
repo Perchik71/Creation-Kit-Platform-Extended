@@ -9,9 +9,72 @@
 #include <CKPE.Exception.h>
 #include <cstdarg>
 #include <memory>
+#include <algorithm>
+#include <limits>
 
 namespace CKPE
 {
+	static std::uint64_t SeekCaret(std::uint64_t caret, std::uint64_t size, std::int64_t offset,
+		Stream::OffsetStream flag) noexcept(true)
+	{
+		std::uint64_t base = 0;
+		switch (flag)
+		{
+		case Stream::ofBegin:
+			break;
+		case Stream::ofCurrent:
+			base = caret;
+			break;
+		case Stream::ofEnd:
+			base = size;
+			break;
+		default:
+			return caret;
+		}
+
+		if (offset >= 0)
+			return base + (std::uint64_t)offset;
+
+		// Negating in unsigned space keeps INT64_MIN well-defined.
+		auto back = 0ull - (std::uint64_t)offset;
+		return (back > base) ? 0 : (base - back);
+	}
+
+	static std::uint32_t ReadAtCaret(const void* data, std::uint64_t size, std::uint64_t& caret,
+		void* buf, std::uint32_t count) noexcept(true)
+	{
+		if (!data || !buf || !count || (caret >= size))
+			return 0;
+
+		auto n = (std::uint32_t)std::min<std::uint64_t>(count, size - caret);
+		memcpy(buf, static_cast<const char*>(data) + caret, n);
+		caret += n;
+		return n;
+	}
+
+	template<typename T, typename AllocateT>
+	static std::uint32_t WriteAtCaret(T*& data, std::uint64_t& size, std::uint64_t& caret,
+		const void* buf, std::uint32_t count, AllocateT&& allocate) noexcept(true)
+	{
+		if (!buf || !count || (caret > ((std::numeric_limits<std::uint64_t>::max)() - count)))
+			return 0;
+
+		if ((caret + count) > size)
+		{
+			auto prevSize = size;
+			if (!allocate(caret + count))
+				return 0;
+
+			// Seeking past EOF leaves a gap that must not expose stale heap bytes.
+			if (caret > prevSize)
+				memset(reinterpret_cast<char*>(data) + prevSize, 0, caret - prevSize);
+		}
+
+		memcpy(reinterpret_cast<char*>(data) + caret, buf, count);
+		caret += count;
+		return count;
+	}
+
 	std::uint64_t Stream::CopyFrom(Stream& stream, std::uint64_t count) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
@@ -387,20 +450,31 @@ namespace CKPE
 	{
 		ScopeCriticalSection guard{ _section };
 
+		if (!buf || !size || (_caret >= _size))
+			return 0;
+
+		size = (std::uint32_t)std::min<std::uint64_t>(size, _size - _caret);
+
+		// MapViewOfFileEx offsets must be multiples of the allocation granularity.
+		static const std::uint64_t granularity = []
+			{
+				SYSTEM_INFO info{};
+				GetSystemInfo(&info);
+				return info.dwAllocationGranularity;
+			}();
+		const auto delta = _caret % granularity;
+
 		LARGE_INTEGER offset
 		{
-			.QuadPart = (LONGLONG)_caret
+			.QuadPart = (LONGLONG)(_caret - delta)
 		};
-		
-		if ((_caret + size) > _size) 
-			size = (std::uint32_t)(_size - _caret);
 
 		auto Ptr = ::MapViewOfFileEx(_handle_map, FILE_MAP_READ, offset.HighPart, offset.LowPart, 
-			size, nullptr);
+			(SIZE_T)(delta + size), nullptr);
 		if (!Ptr)
 			return 0;
 
-		memcpy(buf, Ptr, size);
+		memcpy(buf, static_cast<const char*>(Ptr) + delta, size);
 		UnmapViewOfFile(Ptr);
 
 		const_cast<MapFileStream*>(this)->_caret += size;
@@ -429,20 +503,7 @@ namespace CKPE
 	std::uint64_t MapFileStream::Offset(std::int64_t offset, OffsetStream flag) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		switch (flag)
-		{
-		case Stream::ofBegin:
-			_caret = (std::uint64_t)offset;
-			break;
-		case Stream::ofCurrent:
-			_caret += offset;
-			break;
-		case Stream::ofEnd:
-			_caret = _size + offset;
-			break;
-		}
-
+		_caret = SeekCaret(_caret, _size, offset, flag);
 		return _caret;
 	}
 
@@ -561,27 +622,16 @@ namespace CKPE
 
 		ScopeCriticalSection guard{ _section };
 
-		if (!_data)
-			_data = (std::uint8_t*)std::malloc(newsize);
-		else
-		{
-			auto d = _data;
-			_data = (std::uint8_t*)std::realloc(d, newsize);
-		}
-			
-		if (_data)
-		{
-			_size = newsize;
-			if (_size < _caret)
-				_caret = _size;
+		auto newData = (std::uint8_t*)std::realloc(_data, newsize);
+		if (!newData)
+			return false;
 
-			return true;
-		}
+		_data = newData;
+		_size = newsize;
+		if (_size < _caret)
+			_caret = _size;
 
-		_size = 0;
-		_caret = 0;
-
-		return false;
+		return true;
 	}
 
 	void MemoryStream::Deallocate() noexcept(true)
@@ -601,42 +651,23 @@ namespace CKPE
 	void MemoryStream::Set(void* mem, std::uint64_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-		if (mem && !size && Allocate(size))
+		if (mem && size && Allocate(size))
+		{
 			memcpy(_data, mem, size);
+			_caret = 0;
+		}
 	}
 
 	std::uint32_t MemoryStream::Read(void* buf, std::uint32_t size) const noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		std::uint32_t Ret = size;
-
-		if (Ret > (std::uint32_t)(_size - _caret))
-			Ret = (std::uint32_t)(_size - _caret);
-
-		if (!Ret)
-			return Ret;
-
-		memcpy(buf, ((char*)_data) + _caret, Ret);
-		const_cast<MemoryStream*>(this)->_caret += Ret;
-
-		return Ret;
+		return ReadAtCaret(_data, _size, const_cast<MemoryStream*>(this)->_caret, buf, size);
 	}
 
 	std::uint32_t MemoryStream::Write(const void* buf, std::uint32_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		std::uint32_t Ret = size;
-
-		if (Ret > (_size - _caret))
-			if (!Allocate(_size + (Ret - (_size - _caret))))
-				return 0;
-
-		memcpy(((char*)_data) + _caret, buf, Ret);
-		_caret += Ret;
-
-		return Ret;
+		return WriteAtCaret(_data, _size, _caret, buf, size, [this](std::uint64_t n) { return Allocate(n); });
 	}
 
 	std::uint64_t MemoryStream::GetSize() const noexcept(true)
@@ -648,20 +679,7 @@ namespace CKPE
 	std::uint64_t MemoryStream::Offset(std::int64_t offset, OffsetStream flag) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		switch (flag)
-		{
-		case Stream::ofBegin:
-			_caret = (std::uint64_t)offset;
-			break;
-		case Stream::ofCurrent:
-			_caret += offset;
-			break;
-		case Stream::ofEnd:
-			_caret = _size + offset;
-			break;
-		}
-
+		_caret = SeekCaret(_caret, _size, offset, flag);
 		return _caret;
 	}
 
@@ -716,27 +734,17 @@ namespace CKPE
 
 		ScopeCriticalSection guard{ _section };
 
-		if (!_data)
-			_data = (char*)std::malloc(newsize + 1);
-		else
-		{
-			auto d = _data;
-			_data = (char*)std::realloc(d, newsize + 1);
-		}
+		auto newData = (char*)std::realloc(_data, newsize + 1);
+		if (!newData)
+			return false;
 
-		if (_data)
-		{
-			_size = newsize;
-			if (_size < _caret)
-				_caret = _size;
+		_data = newData;
+		_data[newsize] = '\0';
+		_size = newsize;
+		if (_size < _caret)
+			_caret = _size;
 
-			return true;
-		}
-
-		_size = 0;
-		_caret = 0;
-
-		return false;
+		return true;
 	}
 
 	void StringStream::Deallocate() noexcept(true)
@@ -776,35 +784,13 @@ namespace CKPE
 	std::uint32_t StringStream::Read(void* buf, std::uint32_t size) const noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		std::uint32_t Ret = size;
-
-		if (Ret > (std::uint32_t)(_size - _caret))
-			Ret = (std::uint32_t)(_size - _caret);
-
-		if (!Ret)
-			return Ret;
-
-		memcpy(buf, ((char*)_data) + _caret, Ret);
-		const_cast<StringStream*>(this)->_caret += Ret;
-
-		return Ret;
+		return ReadAtCaret(_data, _size, const_cast<StringStream*>(this)->_caret, buf, size);
 	}
 
 	std::uint32_t StringStream::Write(const void* buf, std::uint32_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		std::uint32_t Ret = size;
-
-		if (Ret > (_size - _caret))
-			if (!Allocate(_size + (Ret - (_size - _caret))))
-				return 0;
-
-		memcpy(((char*)_data) + _caret, buf, Ret);
-		_caret += Ret;
-
-		return Ret;
+		return WriteAtCaret(_data, _size, _caret, buf, size, [this](std::uint64_t n) { return Allocate(n); });
 	}
 
 	std::uint32_t StringStream::ReadString(char* buf, std::uint32_t size) const noexcept(true)
@@ -828,20 +814,7 @@ namespace CKPE
 	std::uint64_t StringStream::Offset(std::int64_t offset, OffsetStream flag) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-
-		switch (flag)
-		{
-		case Stream::ofBegin:
-			_caret = (std::uint64_t)offset;
-			break;
-		case Stream::ofCurrent:
-			_caret += offset;
-			break;
-		case Stream::ofEnd:
-			_caret = _size + offset;
-			break;
-		}
-
+		_caret = SeekCaret(_caret, _size, offset, flag);
 		return _caret;
 	}
 
@@ -860,8 +833,11 @@ namespace CKPE
 	void StringStream::Set(const char* str, std::size_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
-		if (str && !size && Allocate(size))
+		if (str && size && Allocate(size))
+		{
 			memcpy(_data, (const void*)str, size);
+			_caret = 0;
+		}
 	}
 
 	void StringStream::SetSize(std::size_t newsize)

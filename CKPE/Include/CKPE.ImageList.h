@@ -22,6 +22,9 @@ namespace CKPE
 		ImageListColorType m_eColorType;
 		THandle m_hHandle;
 		bool m_bMasked;
+
+		[[nodiscard]] bool InitFromBitmap(Bitmap& bm, bool useColorMask, TColor cmask,
+			std::int32_t width, std::int32_t height) noexcept(true);
 	protected:
 		void CreateImgList(std::int32_t nSizeX, std::int32_t nSizeY, bool bMasked = false, 
 			ImageListColorType eColorType = ilct32Bit);

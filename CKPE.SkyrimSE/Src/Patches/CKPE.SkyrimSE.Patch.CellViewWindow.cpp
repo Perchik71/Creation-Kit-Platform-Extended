@@ -275,6 +275,8 @@ namespace CKPE
 				Bounds.Width = 160;
 				m_ActiveObjectsOnly.BoundsRect = Bounds;
 
+				defer.Commit();
+
 				m_ActiveObjectsOnly.UnlockUpdate();
 				m_SelectObjectsOnly.UnlockUpdate();
 				m_VisibleObjectsOnly.UnlockUpdate();

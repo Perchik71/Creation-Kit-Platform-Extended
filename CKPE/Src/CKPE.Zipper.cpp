@@ -5,6 +5,8 @@
 #include <zip.h>
 #include <memory>
 #include <format>
+#include <limits>
+#include <algorithm>
 #include <CKPE.StringUtils.h>
 #include <CKPE.PathUtils.h>
 #include <CKPE.Zipper.h>
@@ -160,32 +162,41 @@ namespace CKPE
 		return zip_entry_crc32(_entries->Zip()->GetHandle<zip_t>());
 	}
 
+	static std::size_t WriteEntryChunk(void* arg, std::uint64_t, const void* data, std::size_t size) noexcept(true)
+	{
+		auto stream = static_cast<Stream*>(arg);
+		auto bytes = static_cast<const std::uint8_t*>(data);
+		std::size_t written = 0;
+
+		while (written < size)
+		{
+			auto chunk = (std::uint32_t)std::min<std::size_t>(size - written, (std::numeric_limits<std::uint32_t>::max)());
+			auto n = stream->Write(bytes + written, chunk);
+			if (!n) break;
+			written += n;
+		}
+
+		return written;
+	}
+
 	bool ZipFileEntry::ReadToStream(Stream& stream) const noexcept(true)
 	{
 		if (!_entries || (_idx == InvalidIndex) || (_entries->Count() <= _idx) || IsDir() ||
 			!dynamic_cast<const UnZipper*>(_entries->Zip()))
 			return false;
 
-		auto fileSize = zip_entry_size(_entries->Zip()->GetHandle<zip_t>());
-		auto fileBuffer = std::make_unique<char[]>((std::size_t)fileSize + 1);
-		if (!fileBuffer)
-		{
-			const_cast<TZipObject*>(_entries->Zip())->LastError = ZIP_EOOMEM;
-			return false;
-		}
+		auto handle = _entries->Zip()->GetHandle<zip_t>();
+		if (!zip_entry_size(handle))
+			return true;
 
-		auto r = zip_entry_noallocread(_entries->Zip()->GetHandle<zip_t>(), (void*)fileBuffer.get(), fileSize);
+		auto r = zip_entry_extract(handle, WriteEntryChunk, &stream);
 		if (r < 0)
 		{
 			const_cast<TZipObject*>(_entries->Zip())->LastError = (std::int32_t)r;
 			return false;
 		}
 
-		// sets EOF
-		fileBuffer.get()[fileSize] = '\0';
-		fileSize++;
-
-		return stream.Write((void*)fileBuffer.get(), (std::uint32_t)fileSize) == (std::uint32_t)fileSize;
+		return true;
 	}
 
 	void ZipFileEntry::Close() const noexcept(true)
@@ -207,6 +218,9 @@ namespace CKPE
 	{
 		if (_items)
 		{
+			for (auto item : *_items)
+				delete item;
+
 			delete _items;
 			_items = nullptr;
 		}
@@ -637,7 +651,7 @@ namespace CKPE
 
 			int arg = 2;
 			return zip_stream_extract((const char*)stream.Data(), stream.GetSize(), 
-				StringUtils::Utf16ToWinCP(path).c_str(), on_extract_entry, &arg);
+				StringUtils::Utf16ToWinCP(path).c_str(), on_extract_entry, &arg) == 0;
 		}
 		catch (const std::exception&)
 		{

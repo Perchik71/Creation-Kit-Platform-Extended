@@ -9,15 +9,18 @@ on:
         default: 'v2026.12.02-linux-proton'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
@@ -28,22 +31,58 @@ jobs:
       - name: Package Archives
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/SF, dist/FO4, dist/SSE | Out-Null
-          $out = "Build Output/Release"
-          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.Starfield.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/SF/
-          Copy-Item -Recurse "Stuffs/SF/*" dist/SF/
-          Compress-Archive -Path dist/SF/* -DestinationPath dist/CKPE-Starfield-LinuxProton-Win64-AVX2.zip
+          $ErrorActionPreference = 'Stop'
+          $shared = 'x64/ckpe_loader.exe', 'x64/winhttp.dll', 'x64/CKPE.dll', 'x64/CKPE.Common.dll',
+            'x64/CKPE.PluginAPI.dll', 'Others/*', 'Stuffs/Vortex/*'
+          # Payload per game mirrors msbuild.yml.
+          $games = @(
+            @{ Dir = 'SF'; Zip = 'Starfield'; Items = 'x64/CKPE.Starfield.dll', 'Database/SF/*.pak',
+              'Dialogs/SF/*.pak', 'Stuffs/SF/*' },
+            @{ Dir = 'FO4'; Zip = 'Fallout4'; Items = 'x64/CKPE.Fallout4.dll', 'Dialogs/FO4/*.pak',
+              'd3dcompiler/*.dll', 'Stuffs/FO4/*', 'Stuffs/CustomTheme/*' },
+            @{ Dir = 'SSE'; Zip = 'SkyrimSE'; Items = 'x64/CKPE.SkyrimSE.dll', 'Dialogs/SSE/*.pak',
+              'd3dcompiler/*.dll', 'Stuffs/SSE/*', 'Stuffs/CustomTheme/*' }
+          )
+          foreach ($game in $games) {
+            $dir = "dist/$($game.Dir)"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            foreach ($item in $shared + $game.Items) {
+              if (-not (Test-Path $item)) { throw "Missing release payload: $item" }
+              Copy-Item -Path $item -Destination $dir -Recurse -Force
+            }
+            Compress-Archive -Path "$dir/*" -DestinationPath "dist/CKPE-$($game.Zip)-LinuxProton-Win64-AVX2.zip"
+          }
 
-          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.Fallout4.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/FO4/
-          Copy-Item -Recurse "Stuffs/FO4/*" dist/FO4/
-          Compress-Archive -Path dist/FO4/* -DestinationPath dist/CKPE-Fallout4-LinuxProton-Win64-AVX2.zip
+      - name: Upload Archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: ckpe-release
+          path: dist/*.zip
+          if-no-files-found: error
 
-          Copy-Item "$out/CKPE.dll","$out/CKPE.Common.dll","$out/CKPE.PluginAPI.dll","$out/CKPE.SkyrimSE.dll","$out/winhttp.dll","$out/ckpe_loader.exe" dist/SSE/
-          Copy-Item -Recurse "Stuffs/SSE/*" dist/SSE/
-          Compress-Archive -Path dist/SSE/* -DestinationPath dist/CKPE-SkyrimSE-LinuxProton-Win64-AVX2.zip
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Archives
+        uses: actions/download-artifact@v4
+        with:
+          name: ckpe-release
+          path: dist
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          gh release create "${{ inputs.tag }}" dist/*.zip --title "CKPE Linux / Steam Proton & Win64 Build (${{ inputs.tag }})" --generate-notes
+          if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Release tag must match ^[A-Za-z0-9._-]+$"
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" dist/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "CKPE Linux / Steam Proton & Win64 Build ($RELEASE_TAG)" \
+            --generate-notes
