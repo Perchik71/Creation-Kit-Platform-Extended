@@ -106,17 +106,42 @@ namespace CKPE
 		constexpr void SetTop(const std::int32_t value) noexcept(true) { m_bottom = GetHeight() + value; m_top = value; }
 		constexpr void SetRight(const std::int32_t value) noexcept(true) { m_right = value; }
 		constexpr void SetBottom(const std::int32_t value) noexcept(true) { m_bottom = value; }
+		constexpr void SetLeftNoChangeRight(const std::int32_t value) noexcept(true) { m_left = value; }
+		constexpr void SetTopNoChangeBottom(const std::int32_t value) noexcept(true) { m_top = value; }
 	public:
+		[[nodiscard]] constexpr bool Contains(const POINT& pt) const noexcept(true)
+		{
+			return (pt.x >= m_left) && (pt.x < m_right) && (pt.y >= m_top) && (pt.y < m_bottom);
+		}
+
+		[[nodiscard]] constexpr bool Contains(const CPOINT& pt) const noexcept(true)
+		{
+			return (pt.GetX() >= m_left) && (pt.GetX() < m_right) && (pt.GetY() >= m_top) && (pt.GetY() < m_bottom);
+		}
+
+		[[nodiscard]] constexpr bool Intersects(const CRECT& other) const noexcept(true)
+		{
+			return (m_left < other.m_right) && (m_right > other.m_left) &&
+				(m_top < other.m_bottom) && (m_bottom > other.m_top);
+		}
+
 		constexpr CRECT& Inflate(const std::int32_t x, const std::int32_t y) noexcept(true)
 		{
 			m_left -= x; m_top -= y; m_right += x; m_bottom += y; return *this;
 		}
+
 		constexpr CRECT& Offset(const std::int32_t x, const std::int32_t y) noexcept(true)
 		{
 			m_left += x; m_top += y; m_right += x; m_bottom += y; return *this;
 		}
+
 		[[nodiscard]] constexpr bool IsEmpty() const noexcept(true) { return GetWidth() == 0 || GetHeight() == 0; }
 		constexpr CRECT Duplicate() const noexcept(true) { return *this; }
+
+		[[nodiscard]] constexpr RECT ToRect() const noexcept(true)
+		{
+			return { m_left, m_top, m_right, m_bottom };
+		}
 	public:
 		[[nodiscard]] constexpr bool operator==(const RECT& r) const noexcept(true)
 		{

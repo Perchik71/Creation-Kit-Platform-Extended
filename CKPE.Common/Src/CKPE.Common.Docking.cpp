@@ -32,32 +32,32 @@ namespace CKPE
 	{
 		enum DockingState : std::uint32_t
 		{
-			DS_NONE = 0,
-			DS_MOUSEMOVED = 1 << 0,
+			DS_NONE			= 0,
+			DS_MOUSEMOVED	= 1 << 0,
 		};
 
 		struct DOCKINFO
 		{
-			HWND DraggingDockWnd;
-			HWND SizingDockWnd;
-			HWND ContainerWnd;
-			RECT DragRecPlacement;
-			std::uint32_t State;
+			HWND				DraggingDockWnd;
+			HWND				SizingDockWnd;
+			HWND				ContainerWnd;
+			CRECT				DragRecPlacement;
+			std::uint32_t		State;
 			DockingHoverWindow* HoverWnd;
-			POINT MousePos;
+			POINT				MousePos;
 		} CKPE_DockInfo{};
 		
 		static bool s_InSplitterSync = false;
 
 		// Last known screen position of each anchor window
-		static std::map<HWND, RECT> s_AnchorLastRect;
+		static std::map<HWND, CRECT> s_AnchorLastRect;
 
 		// Tracks which regions of each anchor are already claimed by a docked panel
 		struct AnchorPanel
 		{
-			HWND Wnd;
-			RECT Rect;
-			std::uint32_t Zone;
+			HWND			Wnd;
+			CRECT			Rect;
+			std::uint32_t	Zone;
 		};
 		static std::map<HWND, std::vector<AnchorPanel>> CKPE_AnchorDockedPanels;
 
@@ -112,8 +112,8 @@ namespace CKPE
 			if (!hDC)
 				return;
 
-			RECT rc{};
-			GetClientRect(hWnd, std::addressof(rc));
+			CRECT rc{};
+			GetClientRect(hWnd, reinterpret_cast<LPRECT>(std::addressof(rc)));
 
 			constexpr std::int32_t kBorderWidth = 3;
 			auto pen		= ::CreatePen(PS_INSIDEFRAME, kBorderWidth, kDockingHoverBorderColor);
@@ -122,7 +122,7 @@ namespace CKPE
 			auto oldBrush	= reinterpret_cast<HBRUSH>(SelectObject(hDC, brush));
 
 			// Заливка и скруглённая рамка рисуются за один вызов GDI без промежуточного стирания фона
-			RoundRect(hDC, rc.left, rc.top, rc.right, rc.bottom, kDockingHoverCornerRadius * 2, kDockingHoverCornerRadius * 2);
+			RoundRect(hDC, rc.Left, rc.Top, rc.Right, rc.Bottom, kDockingHoverCornerRadius * 2, kDockingHoverCornerRadius * 2);
 
 			SelectObject(hDC, oldBrush);
 			SelectObject(hDC, oldPen);
@@ -172,12 +172,12 @@ namespace CKPE
 			if (!GetClassInfoA(hInstance, DOCKING_HOVER_CLASSNAME, &existing))
 			{
 				WNDCLASSA wc{};
-				wc.hbrBackground = reinterpret_cast<HBRUSH>(_hBrush);
-				wc.hCursor = LoadCursorA(nullptr, MAKEINTRESOURCEA(32654));
-				wc.hInstance = hInstance;
-				wc.lpszClassName = DOCKING_HOVER_CLASSNAME;
-				wc.style = CS_VREDRAW | CS_HREDRAW;
-				wc.lpfnWndProc = std::addressof(CKPE_CDockingHoverProc);
+				wc.hbrBackground	= reinterpret_cast<HBRUSH>(_hBrush);
+				wc.hCursor			= LoadCursorA(nullptr, MAKEINTRESOURCEA(32654));
+				wc.hInstance		= hInstance;
+				wc.lpszClassName	= DOCKING_HOVER_CLASSNAME;
+				wc.style			= CS_VREDRAW | CS_HREDRAW;
+				wc.lpfnWndProc		= std::addressof(CKPE_CDockingHoverProc);
 
 				if (!RegisterClassA(&wc))
 					_FATALERROR_EX("DockingHoverWindow::RegisterClassA() return failed \"{}\""sv,
@@ -277,7 +277,7 @@ namespace CKPE
 
 		static constexpr char DOCKING_FRAME[] = "CKPE_DockingFrame";
 
-		static RECT CKPE_CDockingGetVisibleRect(HWND hWnd) noexcept(true)
+		static CRECT CKPE_CDockingGetVisibleRect(HWND hWnd) noexcept(true)
 		{
 			RECT extended{};
 			if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &extended, sizeof(extended))) &&
@@ -290,115 +290,108 @@ namespace CKPE
 				POINT bottomRight{ extended.right, extended.bottom };
 				if (PhysicalToLogicalPointForPerMonitorDPI(hWnd, std::addressof(topLeft)) &&
 					PhysicalToLogicalPointForPerMonitorDPI(hWnd, std::addressof(bottomRight)))
-					return { topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
+					return CRECT{ topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
 
 				return extended;
 			}
 
-			RECT fallback{};
-			GetWindowRect(hWnd, std::addressof(fallback));
+			CRECT fallback{};
+			GetWindowRect(hWnd, reinterpret_cast<LPRECT>(std::addressof(fallback)));
 			return fallback;
 		}
 
-		static void CKPE_CDockingFrameSetVisibleRect(HWND hWnd, const RECT& visibleRect) noexcept(true)
+		static void CKPE_CDockingFrameSetVisibleRect(HWND hWnd, const CRECT& visibleRect) noexcept(true)
 		{
-			RECT rawRect{};
-			GetWindowRect(hWnd, std::addressof(rawRect));
+			CRECT rawRect{};
+			GetWindowRect(hWnd, reinterpret_cast<LPRECT>(std::addressof(rawRect)));
 
 			auto visibleNow = CKPE_CDockingGetVisibleRect(hWnd);
 
-			RECT target
-			{
-				visibleRect.left - (visibleNow.left - rawRect.left),
-				visibleRect.top - (visibleNow.top - rawRect.top),
-				visibleRect.right + (rawRect.right - visibleNow.right),
-				visibleRect.bottom + (rawRect.bottom - visibleNow.bottom),
+			const CRECT target{
+				visibleRect.Left	- (visibleNow.Left	- rawRect.Left),
+				visibleRect.Top		- (visibleNow.Top	- rawRect.Top),
+				visibleRect.Right	+ (rawRect.Right	- visibleNow.Right),
+				visibleRect.Bottom	+ (rawRect.Bottom	- visibleNow.Bottom),
 			};
 
-			SetWindowPos(hWnd, nullptr, target.left, target.top,
-				target.right - target.left, target.bottom - target.top,
+			SetWindowPos(hWnd, nullptr, target.Left, target.Top, target.Width, target.Height,
 				SWP_NOZORDER | SWP_NOACTIVATE);
 		}
 
 		[[nodiscard]] static int32_t CKPE_CDockingGetToolBarHeight(HWND hWnd) noexcept(true)
 		{
-			HWND hToolbar = FindWindowEx(hWnd, NULL, TOOLBARCLASSNAME, NULL);
+			HWND hToolbar = FindWindowExA(hWnd, NULL, TOOLBARCLASSNAMEA, NULL);
 			if (hToolbar)
 			{
-				RECT rc;
-				GetWindowRect(hToolbar, &rc);
-				return rc.bottom - rc.top;
+				CRECT rc;
+				GetWindowRect(hToolbar, reinterpret_cast<LPRECT>(std::addressof(rc)));
+				return rc.Height;
 			}
 			return 0;
 		}
 
-		static void CKPE_CDockingFrameGetRawAnchorRect(HWND anchorHwnd, RECT& anchorRect) noexcept(true)
+		static void CKPE_CDockingFrameGetRawAnchorRect(HWND anchorHwnd, CRECT& anchorRect) noexcept(true)
 		{
-			POINT topLeft{ anchorRect.left, anchorRect.top };
-			POINT bottomRight{ anchorRect.right, anchorRect.bottom };
+			POINT topLeft{ anchorRect.Left, anchorRect.Top };
+			POINT bottomRight{ anchorRect.Right, anchorRect.Bottom };
 			ClientToScreen(anchorHwnd, std::addressof(topLeft));
 			ClientToScreen(anchorHwnd, std::addressof(bottomRight));
 
-			RECT usable{ topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
+			CRECT usable{ topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
 
 			EnumChildWindows(anchorHwnd, [](HWND hwnd, LPARAM lParam) -> BOOL {
-				auto usable = reinterpret_cast<LPRECT>(lParam);
-
+				auto usable = reinterpret_cast<CRECT*>(lParam);
 				char className[64]{};
 				GetClassNameA(hwnd, className, sizeof(className));
-
-				RECT childRect{};
-
+				CRECT rawChild{};
 				if (!_stricmp(className, TOOLBARCLASSNAMEA) || !_stricmp(className, REBARCLASSNAMEA))
 				{
-					GetWindowRect(hwnd, std::addressof(childRect));
+					GetWindowRect(hwnd, reinterpret_cast<LPRECT>(std::addressof(rawChild)));
 					auto style = GetWindowLongA(hwnd, GWL_STYLE);
 					if ((style & CCS_VERT) == CCS_VERT)
 					{
 						if ((style & CCS_BOTTOM) != CCS_BOTTOM)
-							usable->left = std::max(usable->left, childRect.right);
+							*usable = CRECT{ std::max(usable->Left, rawChild.Right), usable->Top, usable->Right, usable->Bottom };
 						else
-							usable->right -= childRect.right - childRect.left;
+							usable->Right -= rawChild.Width;
 					}
 					else
-						usable->top = std::max(usable->top, childRect.bottom);
+						*usable = CRECT{ usable->Left, std::max(usable->Top, rawChild.Bottom), usable->Right, usable->Bottom };
 				}
 				else if (!_stricmp(className, STATUSCLASSNAMEA))
 				{
-					GetWindowRect(hwnd, std::addressof(childRect));
-					usable->bottom -= childRect.bottom - childRect.top;
+					GetWindowRect(hwnd, reinterpret_cast<LPRECT>(std::addressof(rawChild)));
+					usable->Bottom -= rawChild.Height;
 				}
-
-				return true;
-				}, (LPARAM)std::addressof(usable));
+				return TRUE;
+				}, reinterpret_cast<LPARAM>(std::addressof(usable)));
 
 			anchorRect = usable;
 		}
 
-		static RECT CKPE_CDockingFrameGetRawAnchorRect(HWND anchorHwnd) noexcept(true)
+		static CRECT CKPE_CDockingFrameGetRawAnchorRect(HWND anchorHwnd) noexcept(true)
 		{
-			RECT client{};
-			GetClientRect(anchorHwnd, std::addressof(client));
+			CRECT client{};
+			GetClientRect(anchorHwnd, reinterpret_cast<LPRECT>(std::addressof(client)));
 			CKPE_CDockingFrameGetRawAnchorRect(anchorHwnd, client);
 			return client;
 		}
 
-		static AnchorPanel* CKPE_CDockingFrameFindOverlappingClaim(const RECT& rect, HWND anchorHwnd) noexcept(true)
+		static AnchorPanel* CKPE_CDockingFrameFindOverlappingClaim(const CRECT& rect, HWND anchorHwnd) noexcept(true)
 		{
 			auto it = CKPE_AnchorDockedPanels.find(anchorHwnd);
 			if (it == CKPE_AnchorDockedPanels.end())
 				return nullptr;
 
-			RECT dummy{};
 			for (auto& panel : it->second)
 			{
-				if (IntersectRect(std::addressof(dummy), std::addressof(rect), std::addressof(panel.Rect)))
+				if (rect.Intersects(panel.Rect))
 					return &panel;
 			}
 			return nullptr;
 		}
 
-		static LONG CKPE_CDockingFrameFindColumnBoundaryX(HWND anchorHwnd, const RECT& raw) noexcept(true)
+		static LONG CKPE_CDockingFrameFindColumnBoundaryX(HWND anchorHwnd, const CRECT& raw) noexcept(true)
 		{
 			auto it = CKPE_AnchorDockedPanels.find(anchorHwnd);
 			if (it != CKPE_AnchorDockedPanels.end())
@@ -406,16 +399,16 @@ namespace CKPE
 				for (auto& panel : it->second)
 				{
 					if (panel.Zone & DockingFrameWindow::EFR_DOCKLEFT)
-						return panel.Rect.right;
+						return panel.Rect.Right;
 					if (panel.Zone & DockingFrameWindow::EFR_DOCKRIGHT)
-						return panel.Rect.left;
+						return panel.Rect.Left;
 				}
 			}
 
-			return (raw.left + raw.right) / 2;
+			return (raw.Left + raw.Right) / 2;
 		}
 
-		static LONG CKPE_CDockingFrameFindColumnBoundaryY(HWND anchorHwnd, const RECT& raw,
+		static LONG CKPE_CDockingFrameFindColumnBoundaryY(HWND anchorHwnd, const CRECT& raw,
 			std::uint32_t columnBit) noexcept(true)
 		{
 			auto it = CKPE_AnchorDockedPanels.find(anchorHwnd);
@@ -426,114 +419,107 @@ namespace CKPE
 					if (!(panel.Zone & columnBit))
 						continue;
 					if (panel.Zone & DockingFrameWindow::EFR_DOCKTOP)
-						return panel.Rect.bottom;
+						return panel.Rect.Bottom;
 					if (panel.Zone & DockingFrameWindow::EFR_DOCKBOTTOM)
-						return panel.Rect.top;
+						return panel.Rect.Top;
 				}
 			}
 
-			return (raw.top + raw.bottom) / 2;
+			return (raw.Top + raw.Bottom) / 2;
 		}
 
-		static void CKPE_CDockingFrameComputeZoneRect(HWND anchorHwnd, std::uint32_t zone, RECT& outRect) noexcept(true)
+		static void CKPE_CDockingFrameComputeZoneRect(HWND anchorHwnd, std::uint32_t zone, CRECT& outRect) noexcept(true)
 		{
-			auto raw = CKPE_CDockingFrameGetRawAnchorRect(anchorHwnd);
-			auto midX = CKPE_CDockingFrameFindColumnBoundaryX(anchorHwnd, raw);
-
-			auto columnZone = zone & (DockingFrameWindow::EFR_DOCKLEFT | DockingFrameWindow::EFR_DOCKRIGHT);
-			auto leftColumn = (columnZone == DockingFrameWindow::EFR_DOCKLEFT);
-			auto column = leftColumn ?
-				RECT{ raw.left, raw.top, midX, raw.bottom } :
-				RECT{ midX, raw.top, raw.right, raw.bottom };
-
+			const auto raw			= CKPE_CDockingFrameGetRawAnchorRect(anchorHwnd);
+			const auto midX			= CKPE_CDockingFrameFindColumnBoundaryX(anchorHwnd, raw);
+			const auto columnZone	= zone & (DockingFrameWindow::EFR_DOCKLEFT | DockingFrameWindow::EFR_DOCKRIGHT);
+			const bool leftColumn	= (columnZone == DockingFrameWindow::EFR_DOCKLEFT);
+			const auto column		= leftColumn ?
+										CRECT{ raw.Left, raw.Top, midX, raw.Bottom } :
+										CRECT{ midX, raw.Top, raw.Right, raw.Bottom };
+			
 			if (zone & DockingFrameWindow::EFR_DOCKTOP)
 			{
-				auto midY = CKPE_CDockingFrameFindColumnBoundaryY(anchorHwnd, raw, columnZone);
-				outRect = { column.left, raw.top, column.right, midY };
+				const auto midY = CKPE_CDockingFrameFindColumnBoundaryY(anchorHwnd, raw, columnZone);
+				outRect = CRECT{ column.Left, raw.Top, column.Right, midY };
 			}
 			else if (zone & DockingFrameWindow::EFR_DOCKBOTTOM)
 			{
-				auto midY = CKPE_CDockingFrameFindColumnBoundaryY(anchorHwnd, raw, columnZone);
-				outRect = { column.left, midY, column.right, raw.bottom };
+				const auto midY = CKPE_CDockingFrameFindColumnBoundaryY(anchorHwnd, raw, columnZone);
+				outRect = CRECT{ column.Left, midY, column.Right, raw.Bottom };
 			}
 			else
-			{
 				outRect = column;
-			}
 		}
 
 		struct DockingSnapSettings
 		{
-			LONG EdgeSlop;
-			LONG QuadrantPercent;
-			LONG ColumnDeadZonePercent;	
+			std::int32_t EdgeSlop;
+			std::int32_t QuadrantPercent;
+			std::int32_t ColumnDeadZonePercent;
 		};
 
 		static const DockingSnapSettings& CKPE_CDockingGetSnapSettings() noexcept(true)
 		{
 			static DockingSnapSettings s_Settings
 			{
-				std::clamp((LONG)_READ_OPTION_INT("Docking", "nSnapEdgeSlop", 16), 0L, 512L),
-				std::clamp((LONG)_READ_OPTION_INT("Docking", "nSnapQuadrantPercent", 35), 1L, 49L),
-				std::clamp((LONG)_READ_OPTION_INT("Docking", "nSnapColumnDeadZonePercent", 50), 0L, 99L),
+				std::clamp((std::int32_t)_READ_OPTION_INT("Docking", "nSnapEdgeSlop", 16), 0, 512),
+				std::clamp((std::int32_t)_READ_OPTION_INT("Docking", "nSnapQuadrantPercent", 35), 1, 49),
+				std::clamp((std::int32_t)_READ_OPTION_INT("Docking", "nSnapColumnDeadZonePercent", 50), 0, 99),
 			};
 
 			return s_Settings;
 		}
 
 		static bool CKPE_CDockingFrameTestAnchorEdge(HWND anchorHwnd, const POINT& cursor,
-			RECT& outZoneRect, std::uint32_t& outZone) noexcept(true)
+			CRECT& outZoneRect, std::uint32_t& outZone) noexcept(true)
 		{
-			auto& snapSettings = CKPE_CDockingGetSnapSettings();
-			auto kEdgeSlop = snapSettings.EdgeSlop;
-			auto kQuadrantPercent = snapSettings.QuadrantPercent;
-			auto kColumnDeadZonePercent = snapSettings.ColumnDeadZonePercent;
+			const auto& snapSettings			= CKPE_CDockingGetSnapSettings();
+			const auto kEdgeSlop				= snapSettings.EdgeSlop;
+			const auto kQuadrantPercent			= snapSettings.QuadrantPercent;
+			const auto kColumnDeadZonePercent	= snapSettings.ColumnDeadZonePercent;
 
 			CKPE_CDockingPruneAnchorPanels(anchorHwnd, nullptr);
 
-			auto raw = CKPE_CDockingFrameGetRawAnchorRect(anchorHwnd);
-
-			RECT loose = raw;
-			InflateRect(std::addressof(loose), kEdgeSlop, kEdgeSlop);
-			if (!PtInRect(std::addressof(loose), cursor))
+			const auto raw		= CKPE_CDockingFrameGetRawAnchorRect(anchorHwnd);
+			if (!raw.Duplicate().Inflate(kEdgeSlop, kEdgeSlop).Contains(cursor))
 				return false;
 
-			auto midX = CKPE_CDockingFrameFindColumnBoundaryX(anchorHwnd, raw);
+			const auto midX					= CKPE_CDockingFrameFindColumnBoundaryX(anchorHwnd, raw);
+			const auto leftDeadZoneEdge		= midX - (midX - raw.Left)	* kColumnDeadZonePercent / 100;
+			const auto rightDeadZoneEdge	= midX + (raw.Right - midX) * kColumnDeadZonePercent / 100;
 
-			auto leftDeadZoneEdge = midX - (midX - raw.left) * kColumnDeadZonePercent / 100;
-			auto rightDeadZoneEdge = midX + (raw.right - midX) * kColumnDeadZonePercent / 100;
 			if ((cursor.x > leftDeadZoneEdge) && (cursor.x < rightDeadZoneEdge))
 				return false;
 
-			auto columnHeight = raw.bottom - raw.top;
-			auto quadBand = columnHeight * kQuadrantPercent / 100;
-
-			bool leftColumn = cursor.x < midX;
-			auto columnZone = leftColumn ? DockingFrameWindow::EFR_DOCKLEFT : DockingFrameWindow::EFR_DOCKRIGHT;
-
+			const auto quadBand		= raw.Height * kQuadrantPercent / 100;
+			const bool leftColumn	= cursor.x < midX;
+			const auto columnZone	= leftColumn ? DockingFrameWindow::EFR_DOCKLEFT : DockingFrameWindow::EFR_DOCKRIGHT;
+			
 			std::uint32_t zone;
-			if ((cursor.y - raw.top) <= quadBand)
+			if ((cursor.y - raw.Top) <= quadBand)
 				zone = columnZone | DockingFrameWindow::EFR_DOCKTOP;
-			else if ((raw.bottom - cursor.y) <= quadBand)
+			else if ((raw.Bottom - cursor.y) <= quadBand)
 				zone = columnZone | DockingFrameWindow::EFR_DOCKBOTTOM;
 			else
 				zone = columnZone;
-
-			RECT candidate{};
+			
+			CRECT candidate{};
 			CKPE_CDockingFrameComputeZoneRect(anchorHwnd, zone, candidate);
-
-			auto newIsQuadrant = (zone & (DockingFrameWindow::EFR_DOCKTOP | DockingFrameWindow::EFR_DOCKBOTTOM)) != 0;
+			
+			const bool newIsQuadrant = (zone & (DockingFrameWindow::EFR_DOCKTOP | DockingFrameWindow::EFR_DOCKBOTTOM)) != 0;
 			auto overlap = CKPE_CDockingFrameFindOverlappingClaim(candidate, anchorHwnd);
 			if (overlap && !(newIsQuadrant && (overlap->Zone == columnZone)))
 				return false;
-
+			
 			outZoneRect = candidate;
 			outZone = zone;
+			
 			return true;
 		}
 
 		static std::uint32_t CKPE_CDockingFrameComputeDropZone(DockingFrameWindow* target, const POINT& cursor,
-			RECT& outZoneRect) noexcept(true)
+			CRECT& outZoneRect) noexcept(true)
 		{
 			auto targetHwnd = reinterpret_cast<HWND>(target->GetWindow());
 
@@ -564,7 +550,7 @@ namespace CKPE
 				if (!dockFrame->HasFlag(DockingFrameWindow::EF_ANCHOR))
 					continue;
 
-				RECT zoneRect{};
+				CRECT zoneRect{};
 				if (CKPE_CDockingFrameComputeDropZone(dockFrame, cursor, zoneRect) != DockingFrameWindow::EF_NONE)
 					return dockFrame;
 			}
@@ -577,55 +563,55 @@ namespace CKPE
 			if (!CKPE_DockInfo.DraggingDockWnd)
 				return;
 
-			CKPE_DockInfo.DraggingDockWnd = nullptr;
-			CKPE_DockInfo.ContainerWnd = nullptr;
-			CKPE_DockInfo.State &= ~DS_MOUSEMOVED;
+			CKPE_DockInfo.DraggingDockWnd	 = nullptr;
+			CKPE_DockInfo.ContainerWnd		 = nullptr;
+			CKPE_DockInfo.State				&= ~DS_MOUSEMOVED;
 
 			if (CKPE_DockInfo.HoverWnd)
 				CKPE_DockInfo.HoverWnd->Hide();
 		}
 
-		static void CKPE_CDockingFrameClampToMinSize(HWND hWnd, RECT& rect, std::uint32_t zone) noexcept(true)
+		static void CKPE_CDockingFrameClampToMinSize(HWND hWnd, CRECT& rect, std::uint32_t zone) noexcept(true)
 		{
 			MINMAXINFO mmi{};
 			mmi.ptMaxTrackSize.x = GetSystemMetrics(SM_CXMAXTRACK);
 			mmi.ptMaxTrackSize.y = GetSystemMetrics(SM_CYMAXTRACK);
 			SendMessageA(hWnd, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(std::addressof(mmi)));
-
-			auto width = rect.right - rect.left;
-			if (width < mmi.ptMinTrackSize.x)
+			
+			if (rect.Width < mmi.ptMinTrackSize.x)
 			{
-				auto grow = mmi.ptMinTrackSize.x - width;
+				const auto grow = mmi.ptMinTrackSize.x - rect.Width;
 				if (zone & DockingFrameWindow::EFR_DOCKRIGHT)
-					rect.left -= grow;
+					rect = CRECT{ rect.Left - grow, rect.Top, rect.Right, rect.Bottom };
 				else
-					rect.right += grow;
+					rect.Right += grow;
 			}
 
-			auto height = rect.bottom - rect.top;
-			if (height < mmi.ptMinTrackSize.y)
+			if (rect.Height < mmi.ptMinTrackSize.y)
 			{
-				auto grow = mmi.ptMinTrackSize.y - height;
+				const auto grow = mmi.ptMinTrackSize.y - rect.Height;
 				if (zone & DockingFrameWindow::EFR_DOCKBOTTOM)
-					rect.top -= grow;
+					rect = CRECT{ rect.Left, rect.Top - grow, rect.Right, rect.Bottom };
 				else
-					rect.bottom += grow;
+					rect.Bottom += grow;
 			}
 		}
 
-		static void CKPE_CDockingFrameApplyZone(HWND anchorHwnd, HWND hWnd, std::uint32_t zone, RECT zoneRect) noexcept(true)
+		static void CKPE_CDockingFrameApplyZone(HWND anchorHwnd, HWND hWnd, std::uint32_t zone, CRECT zoneRect) noexcept(true)
 		{
 			auto columnBit = zone & (DockingFrameWindow::EFR_DOCKLEFT | DockingFrameWindow::EFR_DOCKRIGHT);
 			if (auto overlap = CKPE_CDockingFrameFindOverlappingClaim(zoneRect, anchorHwnd);
 				overlap && (overlap->Zone == columnBit))
 			{
-				auto shrinkWnd = overlap->Wnd;
-				auto shrunk = overlap->Rect;
+				auto shrinkWnd	= overlap->Wnd;
+				CRECT shrunk	= overlap->Rect;
 
 				if (zone & DockingFrameWindow::EFR_DOCKTOP)
-					shrunk.top = zoneRect.bottom;		// new claim took the top - keep the bottom
+					// new claim took the top - keep the bottom
+					shrunk.SetTopNoChangeBottom(zoneRect.Bottom);
 				else
-					shrunk.bottom = zoneRect.top;		// new claim took the bottom - keep the top
+					// new claim took the bottom - keep the top
+					shrunk.Bottom = zoneRect.Top;
 
 				auto shrinkZone = columnBit | ((zone & DockingFrameWindow::EFR_DOCKTOP) ?
 					DockingFrameWindow::EFR_DOCKBOTTOM : DockingFrameWindow::EFR_DOCKTOP);
@@ -674,7 +660,7 @@ namespace CKPE
 						continue;
 
 					auto title = StringUtils::Trim(line.substr(0, eq));
-					auto zone = static_cast<std::uint32_t>(strtoul(line.substr(eq + 1).c_str(), nullptr, 10));
+					auto zone  = static_cast<std::uint32_t>(strtoul(line.substr(eq + 1).c_str(), nullptr, 10));
 					if (!title.empty() && zone)
 						s_Cache[title] = zone;
 				}
@@ -743,7 +729,7 @@ namespace CKPE
 			if (!IsWindowVisible(hWnd))
 				ShowWindow(hWnd, SW_SHOWNOACTIVATE);
 
-			RECT zoneRect{};
+			CRECT zoneRect{};
 			CKPE_CDockingFrameComputeZoneRect(anchorHwnd, it->second, zoneRect);
 			CKPE_CDockingFrameApplyZone(anchorHwnd, hWnd, it->second, zoneRect);
 		}
@@ -763,7 +749,7 @@ namespace CKPE
 				POINT cursor{};
 				GetCursorPos(std::addressof(cursor));
 
-				RECT zoneRect{};
+				CRECT zoneRect{};
 				auto zone = containerDockWnd ? CKPE_CDockingFrameComputeDropZone(containerDockWnd, cursor, zoneRect) : DockingFrameWindow::EF_NONE;
 
 				if (zone != DockingFrameWindow::EF_NONE)
@@ -839,16 +825,11 @@ namespace CKPE
 						auto lastIt = s_AnchorLastRect.find(hWnd);
 						if (lastIt != s_AnchorLastRect.end())
 						{
-							auto& last = lastIt->second;
-							auto oldWidth = last.right - last.left;
-							auto oldHeight = last.bottom - last.top;
-
-							if (oldWidth > 0 && oldHeight > 0 &&
-								((newRect.left != last.left) || (newRect.top != last.top) ||
-									(newRect.right != last.right) || (newRect.bottom != last.bottom)))
+							const auto& last = lastIt->second;
+							if ((last.Width > 0) && (last.Height > 0) && (newRect != last))
 							{
-								auto scaleX = (double)(newRect.right - newRect.left) / (double)oldWidth;
-								auto scaleY = (double)(newRect.bottom - newRect.top) / (double)oldHeight;
+								const auto scaleX = static_cast<double>(newRect.Width) / static_cast<double>(last.Width);
+								const auto scaleY = static_cast<double>(newRect.Height) / static_cast<double>(last.Height);
 
 								auto panelsIt = CKPE_AnchorDockedPanels.find(hWnd);
 								if (panelsIt != CKPE_AnchorDockedPanels.end())
@@ -860,11 +841,11 @@ namespace CKPE
 										if (!IsWindow(panel.Wnd))
 											continue;
 
-										RECT moved{
-											.left = newRect.left + std::lround((panel.Rect.left - last.left) * scaleX),
-											.top = newRect.top + std::lround((panel.Rect.top - last.top) * scaleY),
-											.right = newRect.left + std::lround((panel.Rect.right - last.left) * scaleX),
-											.bottom = newRect.top + std::lround((panel.Rect.bottom - last.top) * scaleY),
+										CRECT moved{
+											newRect.Left	+ std::lround((panel.Rect.Left		- last.Left) * scaleX),
+											newRect.Top		+ std::lround((panel.Rect.Top		- last.Top)  * scaleY),
+											newRect.Left	+ std::lround((panel.Rect.Right		- last.Left) * scaleX),
+											newRect.Top		+ std::lround((panel.Rect.Bottom	- last.Top)  * scaleY),
 										};
 
 										CKPE_CDockingFrameClampToMinSize(panel.Wnd, moved, panel.Zone);
@@ -894,11 +875,12 @@ namespace CKPE
 							auto newRect = CKPE_CDockingGetVisibleRect(hWnd);
 							panel.Rect = newRect;
 
-							constexpr LONG kTolerance = 4;
-							auto leftMoved = newRect.left != oldRect.left;
-							auto rightMoved = newRect.right != oldRect.right;
-							auto topMoved = newRect.top != oldRect.top;
-							auto bottomMoved = newRect.bottom != oldRect.bottom;
+							constexpr std::int32_t kTolerance = 4;
+
+							const bool leftMoved	= newRect.Left		!= oldRect.Left;
+							const bool rightMoved	= newRect.Right		!= oldRect.Right;
+							const bool topMoved		= newRect.Top		!= oldRect.Top;
+							const bool bottomMoved	= newRect.Bottom	!= oldRect.Bottom;
 
 							if (leftMoved || rightMoved || topMoved || bottomMoved)
 							{
@@ -912,41 +894,41 @@ namespace CKPE
 									auto otherNew = other.Rect;
 									bool changed = false;
 
-									if (leftMoved && (std::abs(other.Rect.right - oldRect.left) <= kTolerance))
+									if (leftMoved && (std::abs(other.Rect.Right - oldRect.Left) <= kTolerance))
 									{
-										otherNew.right = newRect.left;
+										otherNew.Right = newRect.Left;
 										changed = true;
 									}
-									if (rightMoved && (std::abs(other.Rect.left - oldRect.right) <= kTolerance))
+									if (rightMoved && (std::abs(other.Rect.Left - oldRect.Right) <= kTolerance))
 									{
-										otherNew.left = newRect.right;
+										otherNew.SetLeftNoChangeRight(newRect.Right);
 										changed = true;
 									}
 
-									bool horizontallyOverlaps = (other.Rect.left < oldRect.right) &&
-										(other.Rect.right > oldRect.left);
+									const bool horizontallyOverlaps = (other.Rect.Left < oldRect.Right) &&
+										(other.Rect.Right > oldRect.Left);
 
 									if (topMoved && horizontallyOverlaps &&
-										(std::abs(other.Rect.bottom - oldRect.top) <= kTolerance))
+										(std::abs(other.Rect.Bottom - oldRect.Top) <= kTolerance))
 									{
-										otherNew.bottom = newRect.top;
+										otherNew.Bottom = newRect.Top;
 										changed = true;
 									}
 									if (bottomMoved && horizontallyOverlaps &&
-										(std::abs(other.Rect.top - oldRect.bottom) <= kTolerance))
+										(std::abs(other.Rect.Top - oldRect.Bottom) <= kTolerance))
 									{
-										otherNew.top = newRect.bottom;
+										otherNew.SetTopNoChangeBottom(newRect.Bottom);
 										changed = true;
 									}
 
-									if (leftMoved && (std::abs(other.Rect.left - oldRect.left) <= kTolerance))
+									if (leftMoved && (std::abs(other.Rect.Left - oldRect.Left) <= kTolerance))
 									{
-										otherNew.left = newRect.left;
+										otherNew.SetLeftNoChangeRight(newRect.Left);
 										changed = true;
 									}
-									if (rightMoved && (std::abs(other.Rect.right - oldRect.right) <= kTolerance))
+									if (rightMoved && (std::abs(other.Rect.Right - oldRect.Right) <= kTolerance))
 									{
-										otherNew.right = newRect.right;
+										otherNew.Right = newRect.Right;
 										changed = true;
 									}
 
@@ -1001,7 +983,7 @@ namespace CKPE
 						CKPE_CDockingSaveLayout(entry.first);
 					}
 
-					GetWindowRect(hWnd, std::addressof(CKPE_DockInfo.DragRecPlacement));
+					GetWindowRect(hWnd, reinterpret_cast<LPRECT>(std::addressof(CKPE_DockInfo.DragRecPlacement)));
 				}
 
 				break;
@@ -1039,7 +1021,7 @@ namespace CKPE
 					//	_MESSAGE("[dock-diag] hover target changed -> %s", target ? szTargetText : "(none)");
 					//}
 
-					RECT zoneRect{};
+					CRECT zoneRect{};
 					auto zone = target ?
 						CKPE_CDockingFrameComputeDropZone(target, cursor, zoneRect) :
 						DockingFrameWindow::EF_NONE;
@@ -1049,7 +1031,7 @@ namespace CKPE
 						auto targetHwnd = reinterpret_cast<HWND>(target->GetWindow());
 
 						CKPE_CDockingFrameClampToMinSize(hWnd, zoneRect, zone);
-						CKPE_DockInfo.HoverWnd->Show(zoneRect.left, zoneRect.top, zoneRect.right, zoneRect.bottom);
+						CKPE_DockInfo.HoverWnd->Show(zoneRect.Left, zoneRect.Top, zoneRect.Right, zoneRect.Bottom);
 
 						CKPE_DockInfo.State |= DS_MOUSEMOVED;
 						CKPE_DockInfo.ContainerWnd = targetHwnd;
@@ -1143,7 +1125,7 @@ namespace CKPE
 			if (IsWindow(w))
 			{
 				RemovePropA(w, DOCKING_FRAME);
-				RemoveWindowSubclass(w, CKPE_CDockingFrameProc, reinterpret_cast<DWORD_PTR>(&CKPE_CDockingFrameProc));
+				RemoveWindowSubclass(w, CKPE_CDockingFrameProc, reinterpret_cast<UINT_PTR>(&CKPE_CDockingFrameProc));
 				RestoreWindowStyles();
 			}
 		}
