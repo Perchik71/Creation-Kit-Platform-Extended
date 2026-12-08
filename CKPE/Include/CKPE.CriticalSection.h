@@ -33,4 +33,16 @@ namespace CKPE
 		ScopeCriticalSection(const CriticalSection& section) noexcept(true);
 		~ScopeCriticalSection() noexcept(true);
 	};
+
+	class CKPE_API DualCriticalSectionGuard
+	{
+		CriticalSection* _first{ nullptr };
+		CriticalSection* _second{ nullptr };
+	public:
+		DualCriticalSectionGuard(CriticalSection& a, CriticalSection& b) noexcept(true);
+		~DualCriticalSectionGuard() noexcept(true);
+
+		DualCriticalSectionGuard(const DualCriticalSectionGuard&) = delete;
+		DualCriticalSectionGuard& operator=(const DualCriticalSectionGuard&) = delete;
+	};
 }

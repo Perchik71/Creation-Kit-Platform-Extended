@@ -19,6 +19,7 @@ namespace CKPE
 		if (_handle)
 		{
 			DeleteCriticalSection((PCRITICAL_SECTION)_handle);
+			delete (PCRITICAL_SECTION)_handle;
 			_handle = nullptr;
 		}
 	}
@@ -49,5 +50,34 @@ namespace CKPE
 	ScopeCriticalSection::~ScopeCriticalSection() noexcept(true)
 	{
 		_section->Unlock();
+	}
+
+	DualCriticalSectionGuard::DualCriticalSectionGuard(CriticalSection& a, CriticalSection& b) noexcept(true)
+	{
+		if (&a == &b)
+		{
+			_first = &a;
+			_first->Lock();
+		}
+		else if (&a < &b)
+		{
+			_first = &a;
+			_second = &b;
+			_first->Lock();
+			_second->Lock();
+		}
+		else
+		{
+			_first = &b;
+			_second = &a;
+			_first->Lock();
+			_second->Lock();
+		}
+	}
+
+	DualCriticalSectionGuard::~DualCriticalSectionGuard() noexcept(true)
+	{
+		if (_second) _second->Unlock();
+		if (_first) _first->Unlock();
 	}
 }
