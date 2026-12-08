@@ -1,4 +1,4 @@
-// Copyright © 2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -77,7 +77,10 @@ namespace CKPE
 
 	std::uint64_t Stream::CopyFrom(Stream& stream, std::uint64_t count) noexcept(true)
 	{
-		ScopeCriticalSection guard{ _section };
+		if (this == &stream)
+			return 0;
+
+		DualCriticalSectionGuard guard{ _section, stream._section };
 
 		constexpr static std::uint32_t BUF_SIZE = 1024 * 64;
 
@@ -93,13 +96,13 @@ namespace CKPE
 
 		auto szBuf = std::make_unique<unsigned char[]>(BUF_SIZE);
 
-		do 
+		do
 		{
 			dwBuf = (dw64Size - dw64Pos) > BUF_SIZE ? BUF_SIZE : (std::uint32_t)(dw64Size - dw64Pos);
 			auto numread = stream.Read(szBuf.get(), dwBuf);
 			dw64Pos += numread;
 			if (!numread) break;
-			Write(szBuf.get(), numread);
+			if (Write(szBuf.get(), numread) != numread) break;
 			if (numread != dwBuf) break;
 		} while (dw64Pos < dw64Size);
 
@@ -137,18 +140,21 @@ namespace CKPE
 
 	std::wstring FileStream::GetFileName() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		return _FileName ? *_FileName : L"";
 	}
 
 	void FileStream::Flush() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		if (_Handle)
 			fflush(_Handle);
 	}
 
 	bool FileStream::Eof() const noexcept(true)
 	{
-		return _Handle ? feof(_Handle) : false;
+		ScopeCriticalSection guard{ _section };
+		return _Handle ? (feof(_Handle) != 0) : false;
 	}
 
 	FileStream::FileStream(const std::string& fname, FileOpen _open, FileMode _mode) :
@@ -204,131 +210,157 @@ namespace CKPE
 		}
 	}
 
-	void TextFileStream::WriteLineStr(const std::string& string) const noexcept(true)
+	namespace
 	{
+		static std::string FormatV(const char* fmt, va_list ap) noexcept(true)
+		{
+			if (!fmt)
+				return {};
+
+			va_list ap_copy;
+			va_copy(ap_copy, ap);
+			const int len = _vscprintf(fmt, ap_copy);
+			va_end(ap_copy);
+
+			if (len <= 0)
+				return {};
+
+			std::string result(static_cast<std::size_t>(len), '\0');
+			std::vsnprintf(result.data(), result.size() + 1, fmt, ap);
+			return result;
+		}
+
+		static std::wstring FormatVW(const wchar_t* fmt, va_list ap) noexcept(true)
+		{
+			if (!fmt)
+				return {};
+
+			va_list ap_copy;
+			va_copy(ap_copy, ap);
+			const int len = _vscwprintf(fmt, ap_copy);
+			va_end(ap_copy);
+
+			if (len <= 0)
+				return {};
+
+			std::wstring result(static_cast<std::size_t>(len), L'\0');
+			_vsnwprintf_s(result.data(), result.size() + 1, _TRUNCATE, fmt, ap);
+			return result;
+		}
+	}
+
+	void TextFileStream::WriteStr(const std::string& string) const noexcept(true)
+	{
+		ScopeCriticalSection guard{ _section };
 		if (!_Handle || string.empty())
 			return;
 
 		fputs(string.c_str(), _Handle);
+	}
+
+	void TextFileStream::WriteLineStr(const std::string& string) const noexcept(true)
+	{
+		ScopeCriticalSection guard{ _section };
+		if (!_Handle)
+			return;
+
+		if (!string.empty())
+			fputs(string.c_str(), _Handle);
 		fputc('\n', _Handle);
 	}
 
 	bool TextFileStream::ReadLine(char* string, std::uint32_t maxsize) const noexcept(true)
 	{
-		if (!_Handle || !maxsize)
+		ScopeCriticalSection guard{ _section };
+		if (!_Handle || !string || !maxsize)
 			return false;
 
-		fgets(string, (int)maxsize, _Handle);
-		return true;
+		return fgets(string, static_cast<int>(maxsize), _Handle) != nullptr;
 	}
 
-	void TextFileStream::WriteString(const std::string_view& formatted_string, ...) const noexcept(true)
+	void TextFileStream::WriteString(std::string_view formatted_string, ...) const noexcept(true)
 	{
-		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscprintf(formatted_string.data(), (va_list)ap);
-		if (len < 1) return;
+		if (formatted_string.empty())
+			return;
 
-		std::string string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		vsprintf(string_done.data(), formatted_string.data(), (va_list)ap);
+		std::string fmt(formatted_string);
+		va_list ap;
+		va_start(ap, formatted_string);
+		auto string_done = FormatV(fmt.c_str(), ap);
 		va_end(ap);
 
-		fputs(string_done.c_str(), _Handle);
+		WriteStr(string_done);
 	}
 
-	void TextFileStream::WriteString(const std::wstring_view& formatted_string, ...) const noexcept(true)
+	void TextFileStream::WriteString(std::wstring_view formatted_string, ...) const noexcept(true)
 	{
-		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscwprintf(formatted_string.data(), (va_list)ap);
-		if (len < 1) return;
+		if (formatted_string.empty())
+			return;
 
-		std::wstring string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		_vswprintf(string_done.data(), formatted_string.data(), (va_list)ap);
+		std::wstring fmt(formatted_string);
+		va_list ap;
+		va_start(ap, formatted_string);
+		auto string_done = FormatVW(fmt.c_str(), ap);
 		va_end(ap);
 
-		fputs(StringUtils::Utf16ToUtf8(string_done).c_str(), _Handle);
+		if (!string_done.empty())
+			WriteStr(StringUtils::Utf16ToUtf8(string_done));
 	}
 
 	void TextFileStream::WriteString(const char* formatted_string, ...) const noexcept(true)
 	{
-		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscprintf(formatted_string, (va_list)ap);
-		if (len < 1) return;
+		if (!formatted_string)
+			return;
 
-		std::string string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		vsprintf(string_done.data(), formatted_string, (va_list)ap);
+		va_list ap;
+		va_start(ap, formatted_string);
+		auto string_done = FormatV(formatted_string, ap);
 		va_end(ap);
 
-		fputs(string_done.c_str(), _Handle);
+		WriteStr(string_done);
 	}
 
 	void TextFileStream::WriteString(const wchar_t* formatted_string, ...) const noexcept(true)
 	{
-		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscwprintf(formatted_string, (va_list)ap);
-		if (len < 1) return;
+		if (!formatted_string)
+			return;
 
-		std::wstring string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		_vswprintf(string_done.data(), formatted_string, (va_list)ap);
+		va_list ap;
+		va_start(ap, formatted_string);
+		auto string_done = FormatVW(formatted_string, ap);
 		va_end(ap);
 
-		fputs(StringUtils::Utf16ToUtf8(string_done).c_str(), _Handle);
+		if (!string_done.empty())
+			WriteStr(StringUtils::Utf16ToUtf8(string_done));
 	}
 
-	void TextFileStream::WriteLine(const std::string_view& formatted_string, ...) const noexcept(true)
+	void TextFileStream::WriteLine(std::string_view formatted_string, ...) const noexcept(true)
 	{
+		std::string fmt(formatted_string);
 		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscprintf(formatted_string.data(), (va_list)ap);
-		if (len < 1) return;
-
-		std::string string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		vsprintf(string_done.data(), formatted_string.data(), (va_list)ap);
+		va_start(ap, formatted_string);
+		auto string_done = FormatV(fmt.c_str(), ap);
 		va_end(ap);
 
 		WriteLineStr(string_done);
 	}
 
-	void TextFileStream::WriteLine(const std::wstring_view& formatted_string, ...) const noexcept(true)
+	void TextFileStream::WriteLine(std::wstring_view formatted_string, ...) const noexcept(true)
 	{
+		std::wstring fmt(formatted_string);
 		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscwprintf(formatted_string.data(), (va_list)ap);
-		if (len < 1) return;
-
-		std::wstring string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		_vswprintf(string_done.data(), formatted_string.data(), (va_list)ap);
+		va_start(ap, formatted_string);
+		auto string_done = FormatVW(fmt.c_str(), ap);
 		va_end(ap);
 
-		WriteLineStr(StringUtils::Utf16ToUtf8(string_done));
+		WriteLineStr(string_done.empty() ? std::string() : StringUtils::Utf16ToUtf8(string_done));
 	}
 
 	void TextFileStream::WriteLine(const char* formatted_string, ...) const noexcept(true)
 	{
 		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscprintf(formatted_string, (va_list)ap);
-		if (len < 1) return;
-
-		std::string string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		vsprintf(string_done.data(), formatted_string, (va_list)ap);
+		va_start(ap, formatted_string);
+		auto string_done = FormatV(formatted_string, ap);
 		va_end(ap);
 
 		WriteLineStr(string_done);
@@ -337,17 +369,11 @@ namespace CKPE
 	void TextFileStream::WriteLine(const wchar_t* formatted_string, ...) const noexcept(true)
 	{
 		va_list ap;
-		va_start(ap, &formatted_string);
-		auto len = _vscwprintf(formatted_string, (va_list)ap);
-		if (len < 1) return;
-
-		std::wstring string_done;
-		string_done.resize((std::size_t)len);
-		if (string_done.empty()) return;
-		_vswprintf(string_done.data(), formatted_string, (va_list)ap);
+		va_start(ap, formatted_string);
+		auto string_done = FormatVW(formatted_string, ap);
 		va_end(ap);
 
-		WriteLineStr(StringUtils::Utf16ToUtf8(string_done));
+		WriteLineStr(string_done.empty() ? std::string() : StringUtils::Utf16ToUtf8(string_done));
 	}
 
 	TextFileStream::TextFileStream(const std::string& fname, FileOpen _open) : 
@@ -401,11 +427,13 @@ namespace CKPE
 
 	std::wstring FileStream2::GetFileName() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		return _FileName ? *_FileName : std::wstring();
 	}
 
 	void FileStream2::Flush() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		if (_handle != INVALID_HANDLE_VALUE)
 			FlushFileBuffers(_handle);
 	}
@@ -446,16 +474,39 @@ namespace CKPE
 		}
 	}
 
+	bool MapFileStream::Remap() noexcept(true)
+	{
+		if (_handle_map)
+		{
+			CloseHandle(_handle_map);
+			_handle_map = nullptr;
+		}
+
+		// CreateFileMappingW не поддерживает проецирование файлов размером 0 байт.
+		if (_size == 0)
+			return true;
+
+		_handle_map = CreateFileMappingW(
+			_handle,
+			nullptr,
+			_readOnly ? PAGE_READONLY : PAGE_READWRITE,
+			0,
+			0,
+			nullptr);
+
+		return _handle_map != nullptr;
+	}
+
+
 	std::uint32_t MapFileStream::Read(void* buf, std::uint32_t size) const noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
 
-		if (!buf || !size || (_caret >= _size))
+		if (!buf || !size || !_handle_map || (_caret >= _size))
 			return 0;
 
 		size = (std::uint32_t)std::min<std::uint64_t>(size, _size - _caret);
 
-		// MapViewOfFileEx offsets must be multiples of the allocation granularity.
 		static const std::uint64_t granularity = []
 			{
 				SYSTEM_INFO info{};
@@ -469,7 +520,7 @@ namespace CKPE
 			.QuadPart = (LONGLONG)(_caret - delta)
 		};
 
-		auto Ptr = ::MapViewOfFileEx(_handle_map, FILE_MAP_READ, offset.HighPart, offset.LowPart, 
+		auto Ptr = ::MapViewOfFileEx(_handle_map, FILE_MAP_READ, offset.HighPart, offset.LowPart,
 			(SIZE_T)(delta + size), nullptr);
 		if (!Ptr)
 			return 0;
@@ -485,19 +536,31 @@ namespace CKPE
 	{
 		ScopeCriticalSection guard{ _section };
 
+		if (_readOnly || !buf || !size || (_handle == INVALID_HANDLE_VALUE))
+			return 0;
+
 		LARGE_INTEGER offset
 		{
 			.QuadPart = (LONGLONG)_caret
 		};
-		LARGE_INTEGER new_offset;
 
-		SetFilePointerEx(_handle, offset, &new_offset, FILE_BEGIN);
+		if (!SetFilePointerEx(_handle, offset, nullptr, FILE_BEGIN))
+			return 0;
 
-		DWORD dwWritten;
-		if (WriteFile(_handle, buf, size, &dwWritten, nullptr))
-			_caret += dwWritten;
+		DWORD dwWritten = 0;
+		if (!WriteFile(_handle, buf, size, &dwWritten, nullptr) || !dwWritten)
+			return 0;
 
-		return dwWritten;
+		_caret += dwWritten;
+
+		if (_caret > _size)
+		{
+			_size = _caret;
+			// Пересоздаём объект проекции под новый размер файла, чтобы Read() мог читать дописанные данные
+			Remap();
+		}
+
+		return static_cast<std::uint32_t>(dwWritten);
 	}
 
 	std::uint64_t MapFileStream::Offset(std::int64_t offset, OffsetStream flag) noexcept(true)
@@ -509,16 +572,19 @@ namespace CKPE
 
 	std::uint64_t MapFileStream::GetSize() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		return _size;
 	}
 
 	std::wstring MapFileStream::GetFileName() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		return _FileName ? *_FileName : L"";
 	}
 
 	bool MapFileStream::Eof() const noexcept(true)
 	{
+		ScopeCriticalSection guard{ _section };
 		return _caret >= _size;
 	}
 
@@ -528,16 +594,18 @@ namespace CKPE
 
 	MapFileStream::MapFileStream(const std::wstring& fname, FileStream::FileOpen _open, bool UseCache) : Stream()
 	{
+		_readOnly = (_open == FileStream::FileOpen::fmOpenRead);
+
 		_handle = CreateFileW(
 			fname.c_str(),
-			(_open == FileStream::FileOpen::fmOpenRead) ? GENERIC_READ : (GENERIC_READ | GENERIC_WRITE),
-			(_open == FileStream::FileOpen::fmOpenRead) ? FILE_SHARE_WRITE : 0,
+			_readOnly ? GENERIC_READ : (GENERIC_READ | GENERIC_WRITE),
+			_readOnly ? FILE_SHARE_WRITE : 0,
 			nullptr,
 			(_open == FileStream::FileOpen::fmCreate) ? CREATE_ALWAYS : OPEN_EXISTING,
 			UseCache ? FILE_FLAG_SEQUENTIAL_SCAN : 0,
 			nullptr);
 		if (_handle == INVALID_HANDLE_VALUE)
-			throw SystemError(GetLastError(), "MapFileStream_CreateFileW \"{}\"", 
+			throw SystemError(GetLastError(), "MapFileStream_CreateFileW \"{}\"",
 				StringUtils::Utf16ToWinCP(fname));
 
 		LARGE_INTEGER size;
@@ -546,24 +614,18 @@ namespace CKPE
 			CloseHandle(_handle);
 			_handle = INVALID_HANDLE_VALUE;
 
-			throw SystemError(GetLastError(), "MapFileStream_CreateFileW \"{}\"",
+			throw SystemError(GetLastError(), "MapFileStream_GetFileSizeEx \"{}\"",
 				StringUtils::Utf16ToWinCP(fname));
 		}
 		_size = size.QuadPart;
 
-		_handle_map = CreateFileMappingW(
-			_handle, 
-			nullptr, 
-			(_open == FileStream::FileOpen::fmOpenRead) ? PAGE_READONLY : PAGE_READWRITE,
-			0, 
-			0, 
-			nullptr);
-		if (!_handle_map)
+		if (!Remap())
 		{
+			auto err = GetLastError();
 			CloseHandle(_handle);
 			_handle = INVALID_HANDLE_VALUE;
 
-			throw SystemError(GetLastError(), "MapFileStream_CreateFileMappingW \"{}\"",
+			throw SystemError(err, "MapFileStream_CreateFileMappingW \"{}\"",
 				StringUtils::Utf16ToWinCP(fname));
 		}
 
@@ -648,13 +710,43 @@ namespace CKPE
 		}
 	}
 
-	void MemoryStream::Set(void* mem, std::uint64_t size) noexcept(true)
+	void MemoryStream::CopyFromOther(const MemoryStream& other) noexcept(true)
+	{
+		if (other._data && other._size && Allocate(other._size))
+		{
+			memcpy(_data, other._data, other._size);
+			_caret = other._caret;
+		}
+		else
+		{
+			Deallocate();
+		}
+	}
+
+	void MemoryStream::MoveFromOther(MemoryStream&& other) noexcept(true)
+	{
+		Deallocate();
+
+		_data = other._data;
+		_size = other._size;
+		_caret = other._caret;
+
+		other._data = nullptr;
+		other._size = 0;
+		other._caret = 0;
+	}
+
+	void MemoryStream::Set(const void* mem, std::uint64_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
 		if (mem && size && Allocate(size))
 		{
 			memcpy(_data, mem, size);
 			_caret = 0;
+		}
+		else
+		{
+			Deallocate();
 		}
 	}
 
@@ -698,6 +790,7 @@ namespace CKPE
 
 	bool MemoryStream::LoadFromStream(Stream& stream) noexcept(true)
 	{
+		Clear();
 		Assign(stream);
 		return true;
 	}
@@ -708,7 +801,7 @@ namespace CKPE
 		return true;
 	}
 
-	MemoryStream::MemoryStream(void* mem, std::uint64_t size) noexcept(true) : Stream(), FileStreamIntf()
+	MemoryStream::MemoryStream(const void* mem, std::uint64_t size) noexcept(true) : Stream(), FileStreamIntf()
 	{
 		Set(mem, size);
 	}
@@ -718,15 +811,43 @@ namespace CKPE
 		CopyFrom(Stream);
 	}
 
-	MemoryStream::MemoryStream(const MemoryStream& Stream) noexcept(true) : Stream(), FileStreamIntf()
+	MemoryStream::MemoryStream(const MemoryStream& other) noexcept(true) : Stream(), FileStreamIntf()
 	{
-		Set(Stream._data, Stream._size);
+		ScopeCriticalSection guard{ other._section };
+		CopyFromOther(other);
+	}
+
+	MemoryStream& MemoryStream::operator=(const MemoryStream& other) noexcept(true)
+	{
+		if (this != &other)
+		{
+			DualCriticalSectionGuard guard{ _section, other._section };
+			CopyFromOther(other);
+		}
+		return *this;
+	}
+
+	MemoryStream::MemoryStream(MemoryStream&& other) noexcept(true) : Stream(), FileStreamIntf()
+	{
+		ScopeCriticalSection guard{ other._section };
+		MoveFromOther(std::move(other));
+	}
+
+	MemoryStream& MemoryStream::operator=(MemoryStream&& other) noexcept(true)
+	{
+		if (this != &other)
+		{
+			DualCriticalSectionGuard guard{ _section, other._section };
+			MoveFromOther(std::move(other));
+		}
+		return *this;
 	}
 
 	MemoryStream::~MemoryStream() noexcept(true)
 	{
 		Deallocate();
 	}
+
 
 	bool StringStream::Allocate(std::uint64_t newsize) noexcept(true)
 	{
@@ -761,19 +882,46 @@ namespace CKPE
 		}
 	}
 
-	StringStream::StringStream(const char* str, std::size_t size) noexcept(true)
+	StringStream::StringStream(const char* str, std::size_t size) noexcept(true) : Stream(), FileStreamIntf()
 	{
 		Set(str, size);
 	}
 
-	StringStream::StringStream(Stream& Stream) noexcept(true)
+	StringStream::StringStream(Stream& Stream) noexcept(true) : Stream(), FileStreamIntf()
 	{
 		CopyFrom(Stream);
 	}
 
-	StringStream::StringStream(const StringStream& Stream) noexcept(true)
+	StringStream::StringStream(const StringStream& other) noexcept(true) : Stream(), FileStreamIntf()
 	{
-		Set(Stream._data, Stream._size);
+		ScopeCriticalSection guard{ other._section };
+		CopyFromOther(other);
+	}
+
+	StringStream& StringStream::operator=(const StringStream& other) noexcept(true)
+	{
+		if (this != &other)
+		{
+			DualCriticalSectionGuard guard{ _section, other._section };
+			CopyFromOther(other);
+		}
+		return *this;
+	}
+
+	StringStream::StringStream(StringStream&& other) noexcept(true) : Stream(), FileStreamIntf()
+	{
+		ScopeCriticalSection guard{ other._section };
+		MoveFromOther(std::move(other));
+	}
+
+	StringStream& StringStream::operator=(StringStream&& other) noexcept(true)
+	{
+		if (this != &other)
+		{
+			DualCriticalSectionGuard guard{ _section, other._section };
+			MoveFromOther(std::move(other));
+		}
+		return *this;
 	}
 
 	StringStream::~StringStream() noexcept(true)
@@ -820,6 +968,7 @@ namespace CKPE
 
 	bool StringStream::LoadFromStream(Stream& stream) noexcept(true)
 	{
+		Clear();
 		Assign(stream);
 		return true;
 	}
@@ -830,13 +979,45 @@ namespace CKPE
 		return true;
 	}
 
+	void StringStream::CopyFromOther(const StringStream& other) noexcept(true)
+	{
+		if (other._data && other._size && Allocate(other._size))
+		{
+			memcpy(_data, other._data, other._size);
+			_data[other._size] = '\0';
+			_caret = other._caret;
+		}
+		else
+		{
+			Deallocate();
+		}
+	}
+
+	void StringStream::MoveFromOther(StringStream&& other) noexcept(true)
+	{
+		Deallocate();
+
+		_data	= other._data;
+		_size	= other._size;
+		_caret	= other._caret;
+
+		other._data		= nullptr;
+		other._size		= 0;
+		other._caret	= 0;
+	}
+
 	void StringStream::Set(const char* str, std::size_t size) noexcept(true)
 	{
 		ScopeCriticalSection guard{ _section };
 		if (str && size && Allocate(size))
 		{
-			memcpy(_data, (const void*)str, size);
+			memcpy(_data, str, size);
+			_data[size] = '\0';
 			_caret = 0;
+		}
+		else
+		{
+			Deallocate();
 		}
 	}
 
@@ -851,5 +1032,11 @@ namespace CKPE
 	void StringStream::Clear() noexcept(true)
 	{
 		Deallocate();
+	}
+
+	std::string StringStream::GetStdString() const noexcept(true)
+	{
+		ScopeCriticalSection guard{ _section };
+		return (_data && _size) ? std::string(_data, static_cast<std::size_t>(_size)) : std::string();
 	}
 }

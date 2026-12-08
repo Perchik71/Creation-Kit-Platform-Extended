@@ -34,6 +34,7 @@ namespace CKPE
 		~ScopeCriticalSection() noexcept(true);
 	};
 
+	using CriticalSectionGuard = ScopeCriticalSection;
 	class CKPE_API DualCriticalSectionGuard
 	{
 		const CriticalSection* _first{ nullptr };

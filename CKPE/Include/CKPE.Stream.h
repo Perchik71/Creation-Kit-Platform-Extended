@@ -16,7 +16,7 @@ namespace CKPE
 	class CKPE_API Stream
 	{
 	protected:
-		CriticalSection _section;
+		mutable CriticalSection _section;
 	public:
 		enum OffsetStream : std::uint32_t
 		{
@@ -37,6 +37,7 @@ namespace CKPE
 		inline std::uint64_t SetPosition(std::uint64_t pos) noexcept(true) { return Offset(pos, ofBegin); }
 
 		Stream() = default;
+		virtual ~Stream() = default;
 	};
 
 	class CKPE_API FileStream : public Stream
@@ -75,15 +76,16 @@ namespace CKPE
 	class CKPE_API TextFileStream : public FileStream
 	{
 	protected:
+		void WriteStr(const std::string& string) const noexcept(true);
 		void WriteLineStr(const std::string& string) const noexcept(true);
 	public:
 		virtual bool ReadLine(char* string, std::uint32_t maxsize) const noexcept(true);
-		virtual void WriteString(const std::string_view& formatted_string, ...) const noexcept(true);
-		virtual void WriteString(const std::wstring_view& formatted_string, ...) const noexcept(true);
+		virtual void WriteString(std::string_view formatted_string, ...) const noexcept(true);
+		virtual void WriteString(std::wstring_view formatted_string, ...) const noexcept(true);
 		virtual void WriteString(const char* formatted_string, ...) const noexcept(true);
 		virtual void WriteString(const wchar_t* formatted_string, ...) const noexcept(true);
-		virtual void WriteLine(const std::string_view& formatted_string, ...) const noexcept(true);
-		virtual void WriteLine(const std::wstring_view& formatted_string, ...) const noexcept(true);
+		virtual void WriteLine(std::string_view formatted_string, ...) const noexcept(true);
+		virtual void WriteLine(std::wstring_view formatted_string, ...) const noexcept(true);
 		virtual void WriteLine(const char* formatted_string, ...) const noexcept(true);
 		virtual void WriteLine(const wchar_t* formatted_string, ...) const noexcept(true);
 
@@ -116,6 +118,9 @@ namespace CKPE
 		std::uint64_t _size{ 0 };
 		std::uint64_t _caret{ 0 };
 		std::wstring* _FileName{ nullptr };
+		bool _readOnly{ true };
+
+		bool Remap() noexcept(true);
 	public:
 		virtual std::uint32_t Read(void* buf, std::uint32_t size) const noexcept(true);
 		virtual std::uint32_t Write(const void* buf, std::uint32_t size) noexcept(true);
@@ -132,6 +137,8 @@ namespace CKPE
 	class CKPE_API FileStreamIntf
 	{
 	public:
+		virtual ~FileStreamIntf() = default;
+
 		virtual bool LoadFromStream(Stream& stream) noexcept(true) = 0;
 		bool LoadFromFile(const std::string& fname) noexcept(true);
 		bool LoadFromFile(const std::wstring& fname) noexcept(true);
@@ -149,13 +156,15 @@ namespace CKPE
 	protected:
 		bool Allocate(std::uint64_t newsize) noexcept(true);
 		void Deallocate() noexcept(true);
+		void CopyFromOther(const MemoryStream& other) noexcept(true);
+		void MoveFromOther(MemoryStream&& other) noexcept(true);
 	public:
 		virtual std::uint32_t Read(void* buf, std::uint32_t size) const noexcept(true);
 		virtual std::uint32_t Write(const void* buf, std::uint32_t size) noexcept(true);
 		[[nodiscard]] virtual std::uint64_t GetSize() const noexcept(true);
 		virtual std::uint64_t Offset(std::int64_t offset, OffsetStream flag = ofCurrent) noexcept(true);
 
-		void Set(void* mem, std::uint64_t size) noexcept(true);
+		void Set(const void* mem, std::uint64_t size) noexcept(true);
 		void SetSize(std::uint64_t newsize);
 		void Clear() noexcept(true);
 		[[nodiscard]] constexpr bool Empty() const noexcept(true) { return _data == nullptr; }
@@ -165,9 +174,12 @@ namespace CKPE
 		virtual bool SaveToStream(Stream& stream) const noexcept(true);
 
 		MemoryStream() noexcept(true) = default;
-		MemoryStream(void* mem, std::uint64_t size) noexcept(true);
-		MemoryStream(Stream& Stream) noexcept(true);
-		MemoryStream(const MemoryStream& Stream) noexcept(true);
+		MemoryStream(const void* mem, std::uint64_t size) noexcept(true);
+		explicit MemoryStream(Stream& Stream) noexcept(true);
+		MemoryStream(const MemoryStream& other) noexcept(true);
+		MemoryStream& operator=(const MemoryStream& other) noexcept(true);
+		MemoryStream(MemoryStream&& other) noexcept(true);
+		MemoryStream& operator=(MemoryStream&& other) noexcept(true);
 		virtual ~MemoryStream() noexcept(true);
 	};
 
@@ -180,11 +192,16 @@ namespace CKPE
 
 		bool Allocate(std::uint64_t newsize) noexcept(true);
 		void Deallocate() noexcept(true);
+		void CopyFromOther(const StringStream& other) noexcept(true);
+		void MoveFromOther(StringStream&& other) noexcept(true);
 	public:
 		StringStream() noexcept(true) = default;
 		StringStream(const char* str, std::size_t size) noexcept(true);
-		StringStream(Stream& Stream) noexcept(true);
-		StringStream(const StringStream& Stream) noexcept(true);
+		explicit StringStream(Stream& Stream) noexcept(true);
+		StringStream(const StringStream& other) noexcept(true);
+		StringStream& operator=(const StringStream& other) noexcept(true);
+		StringStream(StringStream&& other) noexcept(true);
+		StringStream& operator=(StringStream&& other) noexcept(true);
 		virtual ~StringStream() noexcept(true);
 
 		virtual std::uint32_t Read(void* buf, std::uint32_t size) const noexcept(true);
@@ -202,7 +219,7 @@ namespace CKPE
 		void Clear() noexcept(true);
 		[[nodiscard]] constexpr bool Empty() const noexcept(true) { return _data == nullptr; }
 		[[nodiscard]] constexpr const char* String() const noexcept(true) { return _data; }
-		[[nodiscard]] constexpr std::string GetStdString() const noexcept(true) { return _data ? std::string(_data, _size) : std::string(); }
+		[[nodiscard]] std::string GetStdString() const noexcept(true);
 	};
 
 	/**
