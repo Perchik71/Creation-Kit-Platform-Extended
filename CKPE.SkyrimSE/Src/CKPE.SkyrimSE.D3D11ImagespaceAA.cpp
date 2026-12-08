@@ -13,15 +13,15 @@ namespace CKPE
 		D3D11ImagespaceAA::D3D11ImagespaceAA() :
 			_Init(false), _hWindow(nullptr), _Enabled(true)
 		{
-			_PShaderEffectFXAA = std::make_unique<D3D11PixelShader>(D3D11ShaderEngine::Singleton.GetSingleton(), "PS_FXAA_D3D11ImagespaceAA");
-			_PostFrame = std::make_unique<D3D11ShaderTexture>(D3D11ShaderEngine::Singleton.GetSingleton(), "PostFrame_D3D11ImagespaceAA");
-			_VShader = std::make_unique<D3D11VertexShader>(D3D11ShaderEngine::Singleton.GetSingleton(), "VS_D3D11ImagespaceAA");
-			_BackRes = std::make_unique<D3D11ShaderResourceView>(D3D11ShaderEngine::Singleton.GetSingleton(), "BackRes_D3D11ImagespaceAA");
-			_BackSmp = std::make_unique<D3D11SamplerState>(D3D11ShaderEngine::Singleton.GetSingleton(), "BackSmp_D3D11ImagespaceAA");
-			_State = std::make_unique<D3D11State>(D3D11ShaderEngine::Singleton.GetSingleton(), "State_D3D11ImagespaceAA");
-			_Frame = std::make_unique<D3D11ShaderTexture>(D3D11ShaderEngine::Singleton.GetSingleton(), "Frame_D3D11ImagespaceAA");
-			_RTVFrame = std::make_unique<D3D11RenderTargetView>(D3D11ShaderEngine::Singleton.GetSingleton(), "RTVFrame_D3D11ImagespaceAA");
-			_DataBuffer = std::make_unique<D3D11ShaderBuffer>(D3D11ShaderEngine::Singleton.GetSingleton(), "DataBuffer_D3D11ImagespaceAA");
+			_PShaderEffectFXAA	= std::make_unique<D3D11PixelShader>(D3D11ShaderEngine::Singleton.GetSingleton(), "PS_FXAA_D3D11ImagespaceAA");
+			_PostFrame			= std::make_unique<D3D11ShaderTexture>(D3D11ShaderEngine::Singleton.GetSingleton(), "PostFrame_D3D11ImagespaceAA");
+			_VShader			= std::make_unique<D3D11VertexShader>(D3D11ShaderEngine::Singleton.GetSingleton(), "VS_D3D11ImagespaceAA");
+			_BackRes			= std::make_unique<D3D11ShaderResourceView>(D3D11ShaderEngine::Singleton.GetSingleton(), "BackRes_D3D11ImagespaceAA");
+			_BackSmp			= std::make_unique<D3D11SamplerState>(D3D11ShaderEngine::Singleton.GetSingleton(), "BackSmp_D3D11ImagespaceAA");
+			_State				= std::make_unique<D3D11State>(D3D11ShaderEngine::Singleton.GetSingleton(), "State_D3D11ImagespaceAA");
+			_Frame				= std::make_unique<D3D11ShaderTexture>(D3D11ShaderEngine::Singleton.GetSingleton(), "Frame_D3D11ImagespaceAA");
+			_RTVFrame			= std::make_unique<D3D11RenderTargetView>(D3D11ShaderEngine::Singleton.GetSingleton(), "RTVFrame_D3D11ImagespaceAA");
+			_DataBuffer			= std::make_unique<D3D11ShaderBuffer>(D3D11ShaderEngine::Singleton.GetSingleton(), "DataBuffer_D3D11ImagespaceAA");
 		}
 
 		bool D3D11ImagespaceAA::Install(HWND hWindow)
@@ -68,10 +68,10 @@ namespace CKPE
 				CD3D11_RENDER_TARGET_VIEW_DESC RTVDesc(D3D11_RTV_DIMENSION::D3D11_RTV_DIMENSION_TEXTURE2D, FrameDesc->Format);
 
 				auto This = const_cast<D3D11ImagespaceAA*>(this);
-				This->_Data.tilesize.x = 1.0f / a_width;//FrameDesc->Width;
-				This->_Data.tilesize.y = 1.0f / a_height;//FrameDesc->Height;
+				This->_Data.tilesize.x = 1.0f / a_width;	//FrameDesc->Width;
+				This->_Data.tilesize.y = 1.0f / a_height;	//FrameDesc->Height;
 
-				if (!_DataBuffer->Create(reinterpret_cast<const void*>(&(This->_Data)), sizeof(D3D11ImagespaceAA::Data),
+				if (!_DataBuffer->Create(reinterpret_cast<const void*>(std::addressof(This->_Data)), sizeof(D3D11ImagespaceAA::Data),
 						D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE))
 					return;
 
@@ -84,13 +84,13 @@ namespace CKPE
 
 					// Setup viewport
 					D3D11_VIEWPORT vp;
-					ZeroMemory(&vp, sizeof(D3D11_VIEWPORT));
-					vp.Width = ClientRect.right;
-					vp.Height = ClientRect.bottom;
+					ZeroMemory(std::addressof(vp), sizeof(D3D11_VIEWPORT));
+					vp.Width	= ClientRect.right;
+					vp.Height	= ClientRect.bottom;
 					vp.MaxDepth = 1.0f;
-					auto Eng = D3D11ShaderEngine::Singleton.GetSingleton();
+					auto Eng	= D3D11ShaderEngine::Singleton.GetSingleton();
 
-					Eng->DeviceContext()->RSSetViewports(1, &vp);
+					Eng->DeviceContext()->RSSetViewports(1, std::addressof(vp));
 
 					// Setup shader and vertex buffers
 					Eng->DeviceContext()->GSSetShader(nullptr, nullptr, 0);
@@ -105,7 +105,7 @@ namespace CKPE
 					Eng->DeviceContext()->RSSetState(nullptr);
 					Eng->DeviceContext()->RSSetScissorRects(0, nullptr);
 
-					_BackRes->Create(_Frame->Get(), &ResFrameDesc);
+					_BackRes->Create(_Frame->Get(), std::addressof(ResFrameDesc));
 					_BackRes->Bind(CKPE_PIXEL_SHADER, 0);
 					_BackSmp->Bind(CKPE_PIXEL_SHADER, 0);
 					_DataBuffer->Bind(CKPE_PIXEL_SHADER, 0);
