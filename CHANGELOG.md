@@ -10,6 +10,7 @@
 - [SSE] Fixed AA when active gizmo mode.
 - [SSE] Fixed saves OFST patch, no applied due to the introduction of important patches inside the EditorAPI.
 - [SSE] Fixed toggled Markers in Show/Hide window.
+- [SSE] Added show/hide toolbar.
 - [SSE] Fixed invalid matrix perspective if the render window was attached at startup.
 - [SSE/FO4] Fixed broken docking if the window is reduced below an acceptable level.
 
