@@ -5,13 +5,20 @@
 #include <windows.h>
 #include <CKPE.CriticalSection.h>
 
+#include <new>
+
 namespace CKPE
 {
 	CriticalSection::CriticalSection() noexcept(true)
 	{
-		_handle = new CRITICAL_SECTION;
-		if (_handle)
-			InitializeCriticalSection((PCRITICAL_SECTION)_handle);
+		if (_handle = new (std::nothrow) CRITICAL_SECTION; _handle)
+		{
+			if (!InitializeCriticalSectionAndSpinCount((PCRITICAL_SECTION)_handle, 4000))
+			{
+				delete (PCRITICAL_SECTION)_handle;
+				_handle = nullptr;
+			}
+		}
 	}
 
 	CriticalSection::~CriticalSection() noexcept(true)
@@ -52,7 +59,7 @@ namespace CKPE
 		_section->Unlock();
 	}
 
-	DualCriticalSectionGuard::DualCriticalSectionGuard(CriticalSection& a, CriticalSection& b) noexcept(true)
+	DualCriticalSectionGuard::DualCriticalSectionGuard(const CriticalSection& a, const CriticalSection& b) noexcept(true)
 	{
 		if (&a == &b)
 		{

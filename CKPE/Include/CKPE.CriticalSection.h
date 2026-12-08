@@ -36,10 +36,10 @@ namespace CKPE
 
 	class CKPE_API DualCriticalSectionGuard
 	{
-		CriticalSection* _first{ nullptr };
-		CriticalSection* _second{ nullptr };
+		const CriticalSection* _first{ nullptr };
+		const CriticalSection* _second{ nullptr };
 	public:
-		DualCriticalSectionGuard(CriticalSection& a, CriticalSection& b) noexcept(true);
+		DualCriticalSectionGuard(const CriticalSection& a, const CriticalSection& b) noexcept(true);
 		~DualCriticalSectionGuard() noexcept(true);
 
 		DualCriticalSectionGuard(const DualCriticalSectionGuard&) = delete;
