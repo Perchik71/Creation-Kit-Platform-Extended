@@ -1,4 +1,4 @@
-// Copyright © 2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -202,7 +202,7 @@ namespace CKPE
 		void Clear() noexcept(true);
 		[[nodiscard]] constexpr bool Empty() const noexcept(true) { return _data == nullptr; }
 		[[nodiscard]] constexpr const char* String() const noexcept(true) { return _data; }
-		[[nodiscard]] constexpr std::string GetStdString() const noexcept(true) { return _data; }
+		[[nodiscard]] constexpr std::string GetStdString() const noexcept(true) { return _data ? std::string(_data, _size) : std::string(); }
 	};
 
 	/**
