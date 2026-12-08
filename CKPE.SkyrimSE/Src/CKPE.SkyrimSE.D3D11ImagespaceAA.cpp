@@ -79,7 +79,7 @@ namespace CKPE
 
 				try 
 				{
-					RECT ClientRect;
+					::RECT ClientRect;
 					GetClientRect(swapChainDesc.OutputWindow, std::addressof(ClientRect));
 
 					// Setup viewport

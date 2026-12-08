@@ -89,8 +89,8 @@ namespace CKPE
 
 		static constexpr char DOCKING_HOVER_CLASSNAME[] = "CKPE_DockingHoverClass";
 
-		constexpr int kDockingHoverCornerRadius = 8;	
-		constexpr COLORREF kDockingHoverFillColor = RGB(53, 92, 133);
+		constexpr int kDockingHoverCornerRadius		= 8;	
+		constexpr COLORREF kDockingHoverFillColor	= RGB(53, 92, 133);
 		constexpr COLORREF kDockingHoverBorderColor = RGB(126, 161, 196);
 
 		static void CKPE_CDockingRemoveWindowState(HWND hwnd) noexcept(true)
@@ -115,12 +115,11 @@ namespace CKPE
 			RECT rc{};
 			GetClientRect(hWnd, std::addressof(rc));
 
-			constexpr int kBorderWidth = 3;
-			auto pen = ::CreatePen(PS_INSIDEFRAME, kBorderWidth, kDockingHoverBorderColor);
-			auto brush = ::CreateSolidBrush(kDockingHoverFillColor);
-
-			auto oldPen = reinterpret_cast<HPEN>(SelectObject(hDC, pen));
-			auto oldBrush = reinterpret_cast<HBRUSH>(SelectObject(hDC, brush));
+			constexpr std::int32_t kBorderWidth = 3;
+			auto pen		= ::CreatePen(PS_INSIDEFRAME, kBorderWidth, kDockingHoverBorderColor);
+			auto brush		= ::CreateSolidBrush(kDockingHoverFillColor);
+			auto oldPen		= reinterpret_cast<HPEN>(SelectObject(hDC, pen));
+			auto oldBrush	= reinterpret_cast<HBRUSH>(SelectObject(hDC, brush));
 
 			// Заливка и скруглённая рамка рисуются за один вызов GDI без промежуточного стирания фона
 			RoundRect(hDC, rc.left, rc.top, rc.right, rc.bottom, kDockingHoverCornerRadius * 2, kDockingHoverCornerRadius * 2);
@@ -161,7 +160,7 @@ namespace CKPE
 			}
 
 			return DefWindowProcA(hWnd, uMsg, wParam, lParam);
-		};
+		}
 
 		DockingHoverWindow::DockingHoverWindow() : 
 			DockingWindow()
@@ -1237,8 +1236,8 @@ namespace CKPE
 			return Result;
 		}
 
-		DockingManager::DockingManager() : _Container(new std::map<std::uintptr_t, DockingFrameWindow*>),
-			DockingRootWindow()
+		DockingManager::DockingManager() : DockingRootWindow(),
+			_Container(new std::map<std::uintptr_t, DockingFrameWindow*>)		
 		{
 			CKPE_DockInfo.HoverWnd = std::addressof(_HoverWindow);
 		}

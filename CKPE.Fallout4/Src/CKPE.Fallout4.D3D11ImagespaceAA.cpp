@@ -76,8 +76,8 @@ namespace CKPE
 
 				try 
 				{
-					RECT ClientRect;
-					GetClientRect(_hWindow, &ClientRect);
+					::RECT ClientRect;
+					GetClientRect(_hWindow, std::addressof(ClientRect));
 
 					// Setup viewport
 					D3D11_VIEWPORT vp;
