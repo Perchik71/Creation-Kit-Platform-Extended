@@ -34,6 +34,7 @@
 #include <Patches/CKPE.Fallout4.Patch.Facegen.h>
 #include <Patches/CKPE.Fallout4.Patch.FakeMoveLight.h>
 #include <Patches/CKPE.Fallout4.Patch.FixAcousticSpaceMarker.h>
+#include <Patches/CKPE.Fallout4.Patch.FixMarkerVisibility.h>
 #include <Patches/CKPE.Fallout4.Patch.FixBadPictureInRender.h>
 #include <Patches/CKPE.Fallout4.Patch.FixBNet.h>
 #include <Patches/CKPE.Fallout4.Patch.FixCrashMapMarkerCmd.h>
@@ -147,6 +148,7 @@ namespace CKPE
 			mgr->Register(new Patch::FixCrashSpellEaxDur);
 			mgr->Register(new Patch::FixCrashUnnamedNode);
 			mgr->Register(new Patch::FixDeleteTintToRace);
+			mgr->Register(new Patch::FixMarkerVisibility);
 			mgr->Register(new Patch::FixBehaviorGraphAnimation);
 			mgr->Register(new Patch::FixLayerRefCount);
 			mgr->Register(new Patch::FixInfiniteLoopPapyrusCompile);

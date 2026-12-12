@@ -808,6 +808,10 @@ namespace CKPE
 					inline constexpr Common::ID TESObjectCELL__InitItemImpl{ 579610 };
 					// 1.11.246.0 0x140D7EB50 TESObjectREFR::Set3D
 					inline constexpr Common::ID TESObjectREFR__Set3D{ 531824 };
+					// 1.11.246.0 0x140D83410 TESObjectREFR_IsMarker (marker base object, or a marker-flagged reference)
+					inline constexpr Common::ID TESObjectREFR__IsMarker{ 499423 };
+					// 1.11.246.0 0x140D7BFC0 TESObjectREFR::Load3D(TESObjectREFR*, bool) -> NiAVObject* (1.10.162.0 0x140E1E800)
+					inline constexpr Common::ID TESObjectREFR__Load3D{ 74841, 1764129 };
 					// 1.11.246.0 0x140DAA510 TESObjectREFR animation init (tesobjectrefr_animation.cpp): creates the behavior graph, falls back to InitNonNPCAnimation
 					inline constexpr Common::ID TESObjectREFR__InitAnimation{ 270607 };
 					// 1.11.246.0 0x140D805F0 TESObjectREFR::InitNonNPCAnimation
