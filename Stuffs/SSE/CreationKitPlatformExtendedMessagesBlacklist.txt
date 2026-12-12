@@ -21,6 +21,116 @@ Placeholder entry
 [EDITOR] Editor ID 'NPCHumanWorkbenchHammerDistant' for SNDR (04035C21) is not unique, previous object (03017ECC) is type SNDR. Editor ID will be set to 'NPCHumanWorkbenchHammerDistantDUPLICATE001'.
 [EDITOR] Editor ID 'SummonValorTargetFXActivator' for ACTI (03028214) is not unique, previous object (020142BE) is type ACTI. Editor ID will be set to 'SummonValorTargetFXActivatorDUPLICATE001'.
 [EDITOR] Editor ID 'SummonValorTargetFXActivator' for ACTI (04028214) is not unique, previous object (020142BE) is type ACTI. Editor ID will be set to 'SummonValorTargetFXActivatorDUPLICATE001'.
+[FORMS] Non-parent CONT form 'MerchantCaravanAChest' (0007434B) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent CONT form 'MerchantCaravanBChest' (0007434D) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent CONT form 'MerchantCaravanCChest' (0007434E) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'AttackRightSide' (01000981) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'DraugrSlouched2EnterInstant' (00089A92) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'EnterChairCHILDInstant' (001090B1) exists in both file 'Dragonborn.esm' and 'HearthFires.esm'
+[FORMS] Non-parent IDLE form 'IdleBlessingKneel' (000F11EC) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'IdleDrinkFountain' (00102012) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'MountedBowZoom' (01000986) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent IDLE form 'ReactionToPlayer' (0002F61F) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent INFO form '' (000B0EE9) exists in both file 'Dragonborn.esm' and 'HearthFires.esm'
+[FORMS] Non-parent INFO form '' (000DE50E) exists in both file 'Dragonborn.esm' and 'HearthFires.esm'
+[FORMS] Non-parent LCTN form 'DeepFolkCrossingLocation' (000B2391) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent LCTN form 'FalkreathLocation' (00018A49) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent LCTN form 'MarkarthLocation' (00018A59) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent LCTN form 'MorthalLocation' (00018A53) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent LCTN form 'SolitudeLocation' (00018A5A) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent LCTN form 'VirtualLocation' (00018ED2) exists in both file 'Dragonborn.esm' and 'HearthFires.esm'
+[FORMS] Non-parent LCTN form 'WhiterunLocation' (00018A56) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent MGEF form 'VoiceFireBreathEffect1' (00020E16) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000CB4F3) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000CB4F4) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000EA181) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000EF63B) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000EF63C) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000F065F) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000F13F2) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000F13F3) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000F13F4) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (000F2E24) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F26) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F29) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F2B) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F2D) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F2E) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F2F) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F30) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00101F34) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (001050D4) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (001050E5) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A6E) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A75) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A8D) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A8E) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A8F) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00105A90) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00108B63) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent NAVM form '' (00108B64) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent PERK form 'HackAndSlash30' (0003FFFA) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent PERK form 'HackAndSlash60' (000C3678) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent PERK form 'HackAndSlash90' (000C3679) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent PERK form 'Warmaster' (0003AFA7) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent QUST form 'DA04' (0002D512) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent REFR form 'PickaxeMiningTableMarker' (0010D7F1) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent REFR form 'WETrigger' (0008F645) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent REFR form 'WETrigger' (00099C60) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent REFR form 'WRShackDoor01' (000166A9) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMBN form 'DungeonNode' (00030B13) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMBN form 'WEQuestNode' (000896A8) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMBN form 'WIChangeLocationNode' (000A39C6) exists in both file 'HearthFires.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMBN form 'WIScriptEventBranchNode' (0006D1E6) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMEN form '(Uninitialized event node)' (0001320E) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[FORMS] Non-parent SMQN form 'WICourierNodeSharesEvent' (00039FBD) exists in both file 'Dragonborn.esm' and 'Dawnguard.esm'
+[MASTERFILE] Animating door 'BYOHWRDoorLoad01' (03000B5E) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'CWSecretImpDoorSingleLoad01' (00054D0B) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DLC2ApoWarpBookDoor' (0401EF79) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DLC2IceDoorExtLoad' (0401C654) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DLC2ThirskMeadHallDoors' (0402A56C) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DweDoorLarge01Load' (0006597B) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DweDoorLarge01LoadMinUse' (0010009E) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'DweDoorSmall01Load' (00064092) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'FarmBTrapdoor02' (000E9E08) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'HHDoor01' (000A85EA) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'HHDoor02' (000A85EB) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'HHDoor02MinUse' (0010AA4D) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorDoubleLoad01' (000439C4) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorExtHoleDoorLoad01' (0004E2C2) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorExtHoleDoorLoadMinUse01' (0007C914) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorExtSingleSmallLoad01' (0004E33D) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorSingleLoad01' (0004203A) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpDoorSingleLoad01MinUse' (000EF53A) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImpWoodDoorCaveLoad01' (0010C62A) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ImperialWallShackle01' (0006F791) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'MS12ForsakenCaveDoorSmLoad01' (000C58A4) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'MetalCageLongGate01' (000CE0AB) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'MetalCageLongGate01Snow' (000F5BDE) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorMediumLoad01' (0003C30A) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorSmLoad01' (0002ABAB) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorSmLoad01MinUse' (000F1C16) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorSmLoad02' (0002ABAC) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorSmLoad02HiddenMinUse' (000988DF) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorDoorSmLoad02MinUse' (000B7D9F) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'NorLabyrinthianMazePanel01' (000FE6B0) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RTMainGate01' (0008A1F9) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RTMainGate01MinUse' (000713DE) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RiftenDoorLoad01' (0004D6ED) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RiftenDoorLoad01MinUseDoor' (00094025) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RiftenHonorhalIMinUseDoor' (000C0623) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'RiftenRWThievesGuildDoor01' (000349AE) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'SDoorFrontGate' (00097BE6) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'SDoorManholeCoverInvisible' (0100308B) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'SLGDoor01' (000ECF90) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'TG05LockedDoor01' (00059A97) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'WHcastledoorentrance' (000C0E2A) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'WHmetalarchdoor' (000C0E0B) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'WRDoor02Load' (00094193) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'WRDoor03Load' (00094191) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ccBGS_ARDoor01' (0100315D) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'ccBGS_ARDoor01MinUse' (0100315F) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
+[MASTERFILE] Animating door 'sc_BoneyardDoor' (02018EF7) does not have collision layer L_ANIMSTATIC or L_TRANSPARENT on a keyframed body.
 [MASTERFILE] Armor 'DLC01ReaperBracers' (0201A755) used invalid Biped Object slot 33 for race 'SkeletonRace'.
 [MASTERFILE] Automatic door 'AutoLoadDoor01' (00015D12) [307 units] in cell 'WolfskullCave01' has its teleport marker too close to the linked door.
 [MASTERFILE] Automatic door 'AutoLoadDoor01' (00015E1D) [324 units] in cell 'YngolBarrowExterior' has its teleport marker too close to the linked door.
