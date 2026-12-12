@@ -16,7 +16,9 @@
 #include <EditorAPI/F/FormInterfaces.h>
 #include <EditorAPI/T/TESChildCell.h>
 #include <EditorAPI/T/TESForm.h>
+#include <EditorAPI/IDs.h>
 #include <EditorAPI/IDs_RTTI.h>
+#include <CKPE.Common.Relocation.h>
 
 namespace CKPE
 {
@@ -219,6 +221,16 @@ namespace CKPE
 					[[nodiscard]] inline bool IsInvisible() const noexcept(true) { return _FormFlags.Has(fs3DInvisible); }
 					[[nodiscard]] inline bool IsChildrenInvisible() const noexcept(true) { return _FormFlags.Has(fsChildren3DInvisible); }
 					[[nodiscard]] inline bool IsFrozen() const noexcept(true) { return _FormFlags.Has(fsFrozen); }
+					// True for a marker reference (marker base object, or a marker-flagged form). The initially disabled flag is TESForm::HasInitialDisabled.
+					// CK 1.11.246.0 0x140D83410.
+					[[nodiscard]] inline bool IsMarker() noexcept(true)
+					{
+						// A free function pointer: this class has several bases, so a member function pointer is 16 bytes (MSVC) and
+						// Relocation would read a garbage this-adjustment from beyond its 8-byte address.
+						using func_t = bool(*)(TESObjectREFR_base*);
+						static Common::Relocation<func_t> func{ IDs::Functions::TESObjectREFR__IsMarker };
+						return func(this);
+					}
 
 					CKPE_READ_PROPERTY(GetParentCell) TESObjectCELL* ParentCell;
 					CKPE_READ_PROPERTY(GetParent) TESForm* Parent;

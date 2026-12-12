@@ -68,6 +68,9 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixAcousticSpaceMarker.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixDisabledMarkers.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixBNet.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -859,6 +862,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixAcousticSpaceMarker.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixDisabledMarkers.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixBNet.h">
