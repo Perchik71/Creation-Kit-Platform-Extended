@@ -102,20 +102,20 @@ namespace CKPE
 				if (runtime >= SUPPORT_RUNTIMECOUNT)
 					return false;
 
-				const auto func = Relocation(EditorAPI::IDs::Functions::TESObjectREFR__Set3D).Address();
+				const auto func = Relocation(EditorAPI::IDs::TESObjectREFR::Set3D).Address();
 				const auto block = func + Set3D_Block[runtime];
 
 				// mov rcx, [rdi+18h]; cmp rcx, rsi / call rel32 / mov rbx, [rsp+...]
-				static constexpr std::uint8_t sig_block[] = { 0x48, 0x8B, 0x4F, 0x18, 0x48, 0x3B, 0xCE };
-				static constexpr std::uint8_t sig_epilogue[] = { 0x48, 0x8B, 0x5C, 0x24 };
+				static constexpr std::uint8_t sig_block[]		= { 0x48, 0x8B, 0x4F, 0x18, 0x48, 0x3B, 0xCE };
+				static constexpr std::uint8_t sig_epilogue[]	= { 0x48, 0x8B, 0x5C, 0x24 };
 
 				if (std::memcmp((const void*)block, sig_block, sizeof(sig_block)) ||
 					(*(const std::uint8_t*)(block + Set3D_Call[runtime]) != 0xE8) ||
 					std::memcmp((const void*)(block + Set3D_Epilogue[runtime]), sig_epilogue, sizeof(sig_epilogue)))
 					return false;
 
-				const auto call = block + Set3D_Call[runtime];
-				const auto refresh = call + 5 + *(const std::int32_t*)(call + 1);
+				const auto call		= block + Set3D_Call[runtime];
+				const auto refresh	= call  + 5 + *(const std::int32_t*)(call + 1);
 
 				// Memory is leaked on purpose, the code lives as long as the process.
 				auto hook = new ReplaceNodeHook(refresh, block + Set3D_Epilogue[runtime]);

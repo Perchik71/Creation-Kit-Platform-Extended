@@ -242,6 +242,8 @@
   <ItemGroup>
     <ClInclude Include="Include\EditorAPI\B\BSTSingleton.h" />
     <ClInclude Include="Include\EditorAPI\Fallout4.h" />
+    <ClInclude Include="Include\EditorAPI\G\GridArray.h" />
+    <ClInclude Include="Include\EditorAPI\G\GridCellArray.h" />
     <ClInclude Include="Include\EditorAPI\M\MemoryManager.h" />
     <ClInclude Include="Include\EditorAPI\N\NiTPointerList.h" />
     <ClInclude Include="Include\EditorAPI\B\bhkConstraintMotor.h" />

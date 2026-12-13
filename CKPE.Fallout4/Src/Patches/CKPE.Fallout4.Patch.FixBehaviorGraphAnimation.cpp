@@ -1,4 +1,4 @@
-// Copyright © 2026 aka CKPE team. All rights reserved.
+﻿// Copyright © 2026 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -142,7 +142,7 @@ namespace CKPE
 			{
 				using namespace Common;
 
-				const auto init_animation = Relocation(EditorAPI::IDs::Functions::TESObjectREFR__InitAnimation).Address();
+				const auto init_animation = Relocation(EditorAPI::IDs::TESObjectREFR::InitAnimation).Address();
 
 				OriginalInitAnimation = (InitAnimation_t)Detours::DetourJump(init_animation, (std::uintptr_t)&HookInitAnimation);
 				return OriginalInitAnimation != nullptr;

@@ -50,13 +50,15 @@ namespace CKPE
 
 				EditorAPI::TES::Singleton = Relocation<const EditorAPI::TES**>(EditorAPI::IDs::TES::Singleton).Get();
 
-				static const EditorAPI::Setting* sSetting_SkyView = Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::Sky::SkyViewSetting).Get();
-				static const EditorAPI::Setting* sSetting_FogEnabled = Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::Sky::FogEnabledSetting).Get();
-				static const EditorAPI::Setting* sSetting_ShowMarkers = Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::TES::ShowMarkersSetting).Get();
+				static const EditorAPI::Setting* sSetting_SkyView		= Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::Sky::SkyViewSetting).Get();
+				static const EditorAPI::Setting* sSetting_FogEnabled	= Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::Sky::FogEnabledSetting).Get();
+				static const EditorAPI::Setting* sSetting_ShowMarkers	= Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::TES::ShowMarkersSetting).Get();
+				static const EditorAPI::Setting* sSetting_ShowActors	= Relocation<const EditorAPI::Setting*>(EditorAPI::IDs::TES::ShowActorsSetting).Get();
 
-				EditorAPI::Sky::Setting_SkyView = std::addressof(sSetting_SkyView);
-				EditorAPI::Sky::Setting_FogEnabled = std::addressof(sSetting_FogEnabled);
+				EditorAPI::Sky::Setting_SkyView		= std::addressof(sSetting_SkyView);
+				EditorAPI::Sky::Setting_FogEnabled	= std::addressof(sSetting_FogEnabled);
 				EditorAPI::TES::Setting_ShowMarkers = std::addressof(sSetting_ShowMarkers);
+				EditorAPI::TES::Setting_ShowActors	= std::addressof(sSetting_ShowActors);
 
 				return true;
 			}

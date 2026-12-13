@@ -16,7 +16,9 @@ namespace CKPE
 		{
 			class FixMarkerVisibility : public Common::Patch
 			{
-				static EditorAPI::NiAPI::NiAVObject* sub(EditorAPI::Forms::TESObjectREFR* reference, bool backgroundLoading) noexcept(true);
+				static EditorAPI::NiAPI::NiAVObject* sub(EditorAPI::Forms::TESObjectREFR* reference) noexcept(true);
+				static void							 sub2(EditorAPI::Forms::TESObjectREFR* reference, bool value) noexcept(true);
+				static EditorAPI::NiAPI::NiAVObject* Load3D(EditorAPI::Forms::TESObjectREFR* reference, bool backgroundLoading) noexcept(true);
 
 				FixMarkerVisibility(const FixMarkerVisibility&) = delete;
 				FixMarkerVisibility& operator=(const FixMarkerVisibility&) = delete;

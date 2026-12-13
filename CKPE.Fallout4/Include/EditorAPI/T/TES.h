@@ -1,4 +1,4 @@
-// Copyright © 2020-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2020-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -80,6 +80,7 @@ namespace CKPE
 				constexpr static Common::ID VTABLE = IDs::VTABLE::TES[0];
 
 				inline static ISingleton<Setting> Setting_ShowMarkers;
+				inline static ISingleton<Setting> Setting_ShowActors;
 
 				[[nodiscard]] inline bool Empty() const noexcept(true)
 				{

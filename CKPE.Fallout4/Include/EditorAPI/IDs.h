@@ -1,4 +1,4 @@
-// Copyright © 2020-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2020-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -62,8 +62,8 @@ namespace CKPE
 				{
 					// Global TES* (pointer to the instance), 0x143D49150.
 					inline constexpr Common::ID Singleton{ 39712 };
-					// bShowMarkers setting object
 					inline constexpr Common::ID ShowMarkersSetting{ 335995 };
+					inline constexpr Common::ID ShowActorsSetting{ 234590 };
 				}
 
 				namespace Sky
@@ -346,6 +346,11 @@ namespace CKPE
 					inline constexpr Common::ID Constructor{ 285684, 1666435 };
 				}
 
+				namespace GridCellArray
+				{
+					inline constexpr Common::ID Get{ 658793, 1430241 };
+				}
+
 				namespace BSLight
 				{
 					inline constexpr Common::ID Constructor{ 799880, 1676255 };
@@ -365,6 +370,17 @@ namespace CKPE
 				{
 					inline constexpr Common::ID Constructor{ 0, 1524881 };
 					inline constexpr Common::ID Singleton{ 0, 1614989 };
+				}
+
+				namespace TESObjectREFR
+				{
+					inline constexpr Common::ID Set3D{ 531824 };
+					inline constexpr Common::ID IsMarker{ 499423 };
+					inline constexpr Common::ID CullChildMarkers{ 579606 };
+					inline constexpr Common::ID Load3D{ 74841, 1764129 };
+					inline constexpr Common::ID InitAnimation{ 270607 };
+					inline constexpr Common::ID InitNonNPCAnimation{ 318991 };
+					inline constexpr Common::ID SetPosition{ 87136, 1671826 };
 				}
 
 				namespace BSRenderPass
@@ -806,16 +822,6 @@ namespace CKPE
 					inline constexpr Common::ID TESNPC__PerformDialogBox{ 666248, 1989246 };
 					// 1.11.246.0 0x140D1AE20 TESObjectCELL::InitItemImpl
 					inline constexpr Common::ID TESObjectCELL__InitItemImpl{ 579610 };
-					// 1.11.246.0 0x140D7EB50 TESObjectREFR::Set3D
-					inline constexpr Common::ID TESObjectREFR__Set3D{ 531824 };
-					// 1.11.246.0 0x140D83410 TESObjectREFR_IsMarker (marker base object, or a marker-flagged reference)
-					inline constexpr Common::ID TESObjectREFR__IsMarker{ 499423 };
-					// 1.11.246.0 0x140D7BFC0 TESObjectREFR::Load3D(TESObjectREFR*, bool) -> NiAVObject* (1.10.162.0 0x140E1E800)
-					inline constexpr Common::ID TESObjectREFR__Load3D{ 74841, 1764129 };
-					// 1.11.246.0 0x140DAA510 TESObjectREFR animation init (tesobjectrefr_animation.cpp): creates the behavior graph, falls back to InitNonNPCAnimation
-					inline constexpr Common::ID TESObjectREFR__InitAnimation{ 270607 };
-					// 1.11.246.0 0x140D805F0 TESObjectREFR::InitNonNPCAnimation
-					inline constexpr Common::ID TESObjectREFR__InitNonNPCAnimation{ 318991 };
 					// 1.11.246.0 0x14253DFC0 NiControllerSequence::Activate(priority, startOver, weight, easeIn, timeSyncSeq, transition)
 					inline constexpr Common::ID NiControllerSequence__Activate{ 198415, 1453127 };
 					// 1.11.246.0 0x140D6AE40 TESObjectREFR::vf3E0
@@ -1138,8 +1144,6 @@ namespace CKPE
 					inline constexpr Common::ID sub_5D1CD0{ 1489339 };
 					// 1.11.246.0 0x1405D2370 sub_1405D2370
 					inline constexpr Common::ID sub_5D2370{ 639595, 1990553 };
-					// 1.11.246.0 0x1405EB370 sub_1405EB370
-					inline constexpr Common::ID TESObjectREFR__SetPosition{ 87136, 1671826 };
 					// 1.11.246.0 0x140632EA0 sub_140632EA0
 					inline constexpr Common::ID sub_632EA0{ 641592, 1843783 };
 					// 1.11.246.0 0x14063EE20 sub_14063EE20

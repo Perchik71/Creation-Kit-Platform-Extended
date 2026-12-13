@@ -1,4 +1,4 @@
-// Copyright © 2026 aka CKPE team. All rights reserved.
+﻿// Copyright © 2026 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -6,6 +6,7 @@
 #include <EditorAPI/IDs.h>
 #include <EditorAPI/N/NiAVObject.h>
 #include <EditorAPI/T/TES.h>
+#include <EditorAPI/T/TESForm.h>
 #include <EditorAPI/T/TESObjectREFR.h>
 #include <CKPE.Application.h>
 #include <CKPE.Common.Interface.h>
@@ -24,10 +25,12 @@ namespace CKPE
 				// NiAVObject* TESObjectREFR::Load3D(TESObjectREFR* reference, bool backgroundLoading)
 				EditorAPI::NiAPI::NiAVObject* (*g_original)(EditorAPI::Forms::TESObjectREFR*, bool) = nullptr;
 
-				// True when View > Markers is off.
-				bool MarkersHidden() noexcept(true)
+				static bool HasShowActors() noexcept(true)
 				{
-					return !EditorAPI::TES::Setting_ShowMarkers.Empty() && !EditorAPI::TES::Setting_ShowMarkers->GetBool();
+					if (EditorAPI::TES::Setting_ShowActors.Empty())
+						return false;
+
+					return EditorAPI::TES::Setting_ShowActors->GetBool();
 				}
 			}
 
@@ -64,21 +67,45 @@ namespace CKPE
 			bool FixMarkerVisibility::DoActive([[maybe_unused]] Common::RelocatorDB::PatchDB* db) noexcept(true)
 			{
 				//
-				// When a cell loads, TESObjectREFR::Load3D builds the 3D of each reference. The state of View > Markers is not tested,
-				// so markers such as leveled actors show when Markers is off. The fix culls the 3D of a marker that loads while Markers is off.
+				// When a cell loads, TESObjectREFR::Load3D builds the 3D of each reference. The state of bShowActors is not tested for leveled turrets.
+				// The fix show the 3D of a marker that loads while Actors is on.
 				//
+				// Also fix the bShowMarkers switch, as it disables Actors.
+				//
+		
+				Common::Relocation(Common::ID{ 653363, 1990423 }, Common::Offset{ 0x1F, 0x105 }).WriteCall((std::uintptr_t)std::addressof(sub));
+				Common::Relocation(Common::ID{ 677650, 1533371 }, Common::Offset{ 0xF2, 0xAD }).WriteCall((std::uintptr_t)std::addressof(sub2));
+				
 
 				g_original = reinterpret_cast<decltype(g_original)>(Detours::DetourJump(
-					EditorAPI::IDs::Functions::TESObjectREFR__Load3D.Address(), (std::uintptr_t)&sub));
+					EditorAPI::IDs::TESObjectREFR::Load3D.Address(), (std::uintptr_t)std::addressof(Load3D)));
 
 				return g_original != nullptr;
 			}
 
-			EditorAPI::NiAPI::NiAVObject* FixMarkerVisibility::sub(EditorAPI::Forms::TESObjectREFR* reference, bool backgroundLoading) noexcept(true)
+			EditorAPI::NiAPI::NiAVObject* FixMarkerVisibility::sub(EditorAPI::Forms::TESObjectREFR* reference) noexcept(true)
 			{
+				if (!reference || !reference->Parent || (reference->Parent->Type == EditorAPI::Forms::TESForm::FormType::ftActor))
+					return nullptr;
+
+				return reference->Get3D();
+			}
+
+			void FixMarkerVisibility::sub2(EditorAPI::Forms::TESObjectREFR* reference, bool value) noexcept(true)
+			{
+				if (!reference || !reference->Parent || (reference->Parent->Type == EditorAPI::Forms::TESForm::FormType::ftActor))
+					return;
+
+				reference->CullChildMarkers(value);
+			}
+
+			EditorAPI::NiAPI::NiAVObject* FixMarkerVisibility::Load3D(EditorAPI::Forms::TESObjectREFR* reference, bool backgroundLoading) noexcept(true)
+			{
+				if (!reference) return nullptr;
+
 				auto node = g_original(reference, backgroundLoading);
-				if (node && MarkersHidden() && reference->IsMarker())
-					node->SetAppCulled(true);
+				if (node && reference->Parent && (reference->Parent->Type == EditorAPI::Forms::TESForm::FormType::ftActor) && HasShowActors())
+					node->SetAppCulled(false);
 
 				return node;
 			}

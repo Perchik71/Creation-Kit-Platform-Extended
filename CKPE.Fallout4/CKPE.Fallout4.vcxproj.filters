@@ -1992,6 +1992,12 @@
     <ClInclude Include="Include\EditorAPI\B\BSTSingleton.h">
       <Filter>EditorAPI\B</Filter>
     </ClInclude>
+    <ClInclude Include="Include\EditorAPI\G\GridArray.h">
+      <Filter>EditorAPI\G</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\EditorAPI\G\GridCellArray.h">
+      <Filter>EditorAPI\G</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc">

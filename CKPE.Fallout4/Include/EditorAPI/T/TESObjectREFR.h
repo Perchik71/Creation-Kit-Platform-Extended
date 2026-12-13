@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -9,7 +9,6 @@
 #include <EditorAPI/B/BSFadeNode.h>
 #include <EditorAPI/N/NiTypes.h>
 #include <EditorAPI/N/NiPointer.h>
-#include <EditorAPI/N/NiTypes.h>
 #include <EditorAPI/B/BSHandleRefObject.h>
 #include <EditorAPI/B/BSExtraData.h>
 #include <EditorAPI/B/BSTSmartPointer.h>
@@ -53,9 +52,9 @@ namespace CKPE
 					enum SpecialFlagsForm 
 					{
 						// https://github.com/shadeMe/Construction-Set-Extender/blob/master/EditorAPI/TESObjectREFR.h
-						fs3DInvisible = 1 << 31,
-						fsChildren3DInvisible = 1 << 30,
-						fsFrozen = 1 << 29,
+						fs3DInvisible			= 1 << 31,
+						fsChildren3DInvisible	= 1 << 30,
+						fsFrozen				= 1 << 29,
 					};
 				protected:
 					BSTEventDispatcher<ActorValueEvents::ActorValueChangedEvent> _actorValueChangedEvents; // 0x70
@@ -228,8 +227,17 @@ namespace CKPE
 						// A free function pointer: this class has several bases, so a member function pointer is 16 bytes (MSVC) and
 						// Relocation would read a garbage this-adjustment from beyond its 8-byte address.
 						using func_t = bool(*)(TESObjectREFR_base*);
-						static Common::Relocation<func_t> func{ IDs::Functions::TESObjectREFR__IsMarker };
+						static Common::Relocation<func_t> func{ IDs::TESObjectREFR::IsMarker };
 						return func(this);
+					}
+
+					inline void CullChildMarkers(bool a_value) noexcept(true)
+					{
+						// A free function pointer: this class has several bases, so a member function pointer is 16 bytes (MSVC) and
+						// Relocation would read a garbage this-adjustment from beyond its 8-byte address.
+						using func_t = bool(*)(TESObjectREFR_base*, bool);
+						static Common::Relocation<func_t> func{ IDs::TESObjectREFR::CullChildMarkers };
+						func(this, a_value);
 					}
 
 					CKPE_READ_PROPERTY(GetParentCell) TESObjectCELL* ParentCell;
