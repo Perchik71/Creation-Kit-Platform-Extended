@@ -102,6 +102,12 @@ namespace CKPE
 
 					manager->CreateRenderTargets();
 
+					// D3D11 leaves new texture contents undefined.
+					constexpr float black[4]{};
+					for (const auto& target : Graphics::GetRendererData()->renderTargets)
+						if (target.rtView)
+							context->deviceContext->ClearRenderTargetView(target.rtView, black);
+
 					framebuffer.rtView = window->swapChainRenderTarget.rtView;
 					framebuffer.srView = window->swapChainRenderTarget.srView;
 					framebuffer.uaView = window->swapChainRenderTarget.uaView;
