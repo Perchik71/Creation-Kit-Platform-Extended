@@ -1,4 +1,4 @@
-﻿// Copyright © 2020-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2020-2026 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -421,6 +421,7 @@ namespace CKPE
 				namespace Console
 				{
 					inline constexpr Common::ID LogAssert{ 509260, 1687367 };
+					inline constexpr Common::ID LogWarning{ 577415, 1422556 };
 					inline constexpr Common::ID LogWarningVa{ 440122, 1515122 };
 					inline constexpr Common::ID LogWarningUnknown1_1{ 635645, 1668403 };
 					inline constexpr Common::ID LogWarningUnknown1_2{ 433174, 2009876 };

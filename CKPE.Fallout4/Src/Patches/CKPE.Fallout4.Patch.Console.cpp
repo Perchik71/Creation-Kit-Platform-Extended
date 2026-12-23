@@ -1,4 +1,4 @@
-﻿// Copyright © 2023-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2026 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -88,6 +88,7 @@ namespace CKPE
 			{
 				using namespace Common;
 
+				Relocation(EditorAPI::IDs::Console::LogWarning).WriteJump(LogWarning);
 				Relocation(EditorAPI::IDs::Console::LogWarningVa).WriteJump(LogWarningVa);
 				Relocation(EditorAPI::IDs::Console::LogWarningUnknown1_1).WriteJump(LogWarningUnknown1);
 				Relocation(EditorAPI::IDs::Console::LogWarningUnknown1_2).WriteJump(LogWarningUnknown1);
