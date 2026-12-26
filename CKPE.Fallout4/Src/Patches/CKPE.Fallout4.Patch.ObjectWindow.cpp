@@ -20,6 +20,7 @@
 #include <EditorAPI/T/TESFile.h>
 #include <EditorAPI/T/TESDataHandler.h>
 #include <Patches/CKPE.Fallout4.Patch.ObjectWindow.h>
+#include <Patches/CKPE.Fallout4.UiaKnownObjectList.h>
 #include <commctrl.h>
 
 #define UI_OBJECT_WINDOW_CHECKBOX			6329
@@ -299,6 +300,9 @@ namespace CKPE
 
 					ObjectWindows.emplace(Hwnd, lpObjWnd);
 
+					if (ck_uia::ObjectWindowOptInEnabled())
+						(void)ck_uia::AttachKnownObjectList(Hwnd, lpObjWnd->Controls.ItemList.Handle);
+
 					Common::Interface::GetSingleton()->GetDockingManager()->AddWindow((std::uintptr_t)Hwnd);
 					SetWindowPos(Hwnd, nullptr, 0, 0, 0, 0,
 						SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -473,7 +477,11 @@ namespace CKPE
 					if (auto iterator = ObjectWindows.find(Hwnd); iterator != ObjectWindows.end())
 					{
 						LPOBJWND lpObjWnd = (*iterator).second;
-						if (lpObjWnd) ResizeObjectWndChildControls(lpObjWnd);
+						if (lpObjWnd) {
+							ResizeObjectWndChildControls(lpObjWnd);
+							if (wParam && ck_uia::ObjectWindowOptInEnabled())
+								(void)ck_uia::AttachKnownObjectList(Hwnd, GetDlgItem(Hwnd, ObjectControls::kObjectList));
+						}
 					}
 				}
 				else if (Message == WM_DESTROY)
