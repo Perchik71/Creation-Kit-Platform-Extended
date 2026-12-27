@@ -6,6 +6,9 @@
 
 [CreationKit]
 
+# [Experimental] Allow provide UIA for Object Window List.
+bUIAProviderSupport = false
+
 # [Experimental] Allow rebinding certain window hotkeys. See [Hotkeys] section.
 bUIHotkeys = true
 

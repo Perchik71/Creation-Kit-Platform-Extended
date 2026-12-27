@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <windows.h>
 #include <commctrl.h>
@@ -8,7 +8,7 @@
 // Идентификаторы UIA (определены вручную, чтобы не тянуть полный uiautomation.h)
 #define UIA_ClassNamePropertyId        (30012)
 #define UIA_ControlTypePropertyId      (30003)
-#define UIA_DataItemControlTypeId     (50029)
+#define UIA_DataItemControlTypeId      (50029)
 #define UIA_HasKeyboardFocusPropertyId (30008)
 #define UIA_IsContentElementPropertyId (30017)
 #define UIA_IsControlElementPropertyId (30016)
@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-namespace ck_uia {
+namespace CKPE {
 
 // ---------------------------------------------------------------------------
 // Состояние одного сабклассированного ListView (разделяется всеми провайдерами)
@@ -50,6 +50,12 @@ struct State
     bool valid() const noexcept
     {
         return GetCurrentThreadId() == owner && alive && IsWindow(hwnd);
+    }
+
+    // Список в report-виде (только в нём есть колонки и подтаблицы)
+    bool reportView() const noexcept
+    {
+        return (GetWindowLongPtrW(hwnd, GWL_STYLE) & LVS_TYPEMASK) == LVS_REPORT;
     }
 
     int count() const
@@ -154,9 +160,13 @@ class Provider final : public IRawElementProviderSimple,
 
     HRESULT str(VARIANT* v, const wchar_t* val)
     {
+        // FIX: vt выставляем только после успешной аллокации,
+        // иначе при нехватке памяти в VARIANT останется VT_BSTR с нулевым указателем
+        auto b = SysAllocString(val);
+        if (!b) return E_OUTOFMEMORY;
         v->vt      = VT_BSTR;
-        v->bstrVal = SysAllocString(val);
-        return v->bstrVal ? S_OK : E_OUTOFMEMORY;
+        v->bstrVal = b;
+        return S_OK;
     }
 
     void flag(VARIANT* v, bool val)
@@ -173,8 +183,8 @@ class Provider final : public IRawElementProviderSimple,
         }
 
         bool ok = (col < 0)
-            ? ListView_GetSubItemRect(s->hwnd, row, col, LVIR_BOUNDS, &r)
-            : ListView_GetItemRect(s->hwnd, row, &r, LVIR_BOUNDS);
+            ? ListView_GetItemRect(s->hwnd, row, &r, LVIR_BOUNDS)
+            : ListView_GetSubItemRect(s->hwnd, row, col, LVIR_BOUNDS, &r);
 
         if (!ok) return false;
 
@@ -383,6 +393,10 @@ public:
         bool has = s->range(first, last);
         int nc = s->cols();
 
+        // FIX: подтаблицы существуют только в report-виде,
+        // в остальных видах у item не должно быть дочерних элементов
+        bool hasSubItems = item() && s->reportView() && nc > 0;
+
         if (root())
         {
             if (has && dir == NavigateDirection_FirstChild) return frag(first, -1, out);
@@ -392,8 +406,8 @@ public:
         {
             if (dir == NavigateDirection_Parent) return frag(-1, -1, out);
 
-            if (dir == NavigateDirection_FirstChild && nc > 0) return frag(row, 0, out);
-            if (dir == NavigateDirection_LastChild  && nc > 0) return frag(row, nc - 1, out);
+            if (dir == NavigateDirection_FirstChild && hasSubItems) return frag(row, 0, out);
+            if (dir == NavigateDirection_LastChild  && hasSubItems) return frag(row, nc - 1, out);
 
             if (has && dir == NavigateDirection_NextSibling     && row >= first && row <  last)
                 return frag(row + 1, -1, out);
@@ -495,7 +509,12 @@ public:
         ScreenToClient(s->hwnd, &hit.pt);
 
         int r = ListView_SubItemHitTest(s->hwnd, &hit);
-        return (r >= 0) ? frag(r, hit.iSubItem, out) : frag(-1, -1, out);
+
+        // FIX: вне report-вида подтаблиц нет — возвращаем элемент строки
+        if (r >= 0)
+            return frag(r, s->reportView() ? hit.iSubItem : -1, out);
+
+        return frag(-1, -1, out);
     }
 
     HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** out) override
@@ -507,6 +526,11 @@ public:
         if (::GetFocus() != s->hwnd) return S_OK;
 
         int r = ListView_GetNextItem(s->hwnd, -1, LVNI_FOCUSED);
+
+        // FIX: нет сфокусированной строки — фокуса нет (nullptr),
+        // а не root-элемент
+        if (r < 0) return S_OK;
+
         return frag(r, -1, out);
     }
 
@@ -569,6 +593,12 @@ public:
         int result = -1;
 
         if (prop == 0)
+        {
+            if (from + 1 < s->count()) result = from + 1;
+        }
+        // FIX: VT_EMPTY при поиске по свойству означает «следующий элемент,
+        // поддерживающий это свойство», а не E_INVALIDARG
+        else if (prop == UIA_NamePropertyId && value.vt == VT_EMPTY)
         {
             if (from + 1 < s->count()) result = from + 1;
         }
@@ -703,7 +733,9 @@ public:
     {
         auto* p = reinterpret_cast<Provider*>(data);
 
-        if (UpdateMessage() && m == UpdateMessage())
+        // FIX: RegisterWindowMessageW никогда не возвращает 0,
+        // лишняя проверка убрана
+        if (m == UpdateMessage())
         {
             p->s->changePending = false;
             if (UiaClientsAreListening())
@@ -716,7 +748,10 @@ public:
 
         bool changed = false;
 
-        if (m == WM_GETOBJECT && static_cast<LONG>(l) == UiaRootObjectId)
+        // FIX: безусловный вызов на каждый WM_GETOBJECT — UiaReturnRawElementProvider
+        // сама разбирает lParam (UiaRootObjectId, MSAA-мост, OBJID_CLIENT).
+        // Фильтр по UiaRootObjectId ломал клиентов, приходящих через MSAA
+        if (m == WM_GETOBJECT)
         {
             return UiaReturnRawElementProvider(h, w, l, p);
         }
@@ -733,6 +768,7 @@ public:
 
         switch (m)
         {
+            // Структурные изменения: инвалидируем поколение (идентичность строк)
             case LVM_INSERTITEMA:
             case LVM_INSERTITEMW:
             case LVM_DELETEITEM:
@@ -751,6 +787,9 @@ public:
                 changed = true;
                 break;
 
+            // FIX: скролл и размер не меняют содержимое — поколение не трогаем,
+            // иначе клиенты теряют кеш, фокус и выделение на каждой прокрутке.
+            // Оставляем только отложенное событие об изменении видимого диапазона
             case WM_VSCROLL:
             case WM_MOUSEWHEEL:
             case LVM_ENSUREVISIBLE:
@@ -763,8 +802,7 @@ public:
         p->AddRef();
         auto result = DefSubclassProc(h, m, w, l);
 
-        if (changed && p->s->alive && !p->s->changePending &&
-            UiaClientsAreListening() && UpdateMessage())
+        if (changed && p->s->alive && !p->s->changePending && UiaClientsAreListening())
         {
             p->s->changePending = PostMessageW(h, UpdateMessage(), 0, 0) != FALSE;
         }
@@ -773,15 +811,29 @@ public:
         return result;
     }
 
-    static bool Attach(HWND h)
+    // Результат подключения:
+    //   Failed           — окно не подошло или сабклассинг не удался
+    //   AlreadyAttached  — к этому окну провайдер уже подключён
+    //   Attached         — подключено только что
+    enum class AttachResult
+    {
+        Failed,
+        AlreadyAttached,
+        Attached
+    };
+
+    static AttachResult Attach(HWND h)
     {
         if (!IsWindow(h) ||
             GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId())
         {
-            return false;
+            return AttachResult::Failed;
         }
 
-        if (GetPropW(h, L"CKPE_UIA_Experimental_937")) return true;
+        if (GetPropW(h, L"CKPE_UIA_Experimental_937"))
+        {
+            return AttachResult::AlreadyAttached;
+        }
 
         try
         {
@@ -791,28 +843,28 @@ public:
             state->id    = nextId++;
 
             auto p = new (std::nothrow) Provider(state);
-            if (!p) return false;
+            if (!p) return AttachResult::Failed;
 
             if (!SetWindowSubclass(h, Subclass, 937, reinterpret_cast<DWORD_PTR>(p)))
             {
                 p->Release();
-                return false;
+                return AttachResult::Failed;
             }
 
             if (!SetPropW(h, L"CKPE_UIA_Experimental_937", p))
             {
                 RemoveWindowSubclass(h, Subclass, 937);
                 p->Release();
-                return false;
+                return AttachResult::Failed;
             }
 
-            return true;
+            return AttachResult::Attached;
         }
         catch (...)
         {
-            return false;
+            return AttachResult::Failed;
         }
     }
 };
 
-} // namespace ck_uia
+}

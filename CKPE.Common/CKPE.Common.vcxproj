@@ -60,7 +60,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;ZYDIS_STATIC_DEFINE;CKPECOMMON_EXPORTS;_WINDOWS;_USRDLL;WIN32_LEAN_AND_MEAN;NOMINMAX;_CRT_SECURE_NO_WARNINGS;CKPE_NO_LOGGER_FUNCTION;VOLTEK_LIB_BUILD;MIMALLOC_PURGE_DECOMMITS=1;_SILENCE_CXX23_DENORM_DEPRECATION_WARNING;_SILENCE_ALL_CXX23_DEPRECATION_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;ZYDIS_STATIC_DEFINE;CKPECOMMON_EXPORTS;_WINDOWS;_USRDLL;WIN32_LEAN_AND_MEAN;NOMINMAX;_CRT_SECURE_NO_WARNINGS;VOLTEK_LIB_BUILD;MIMALLOC_PURGE_DECOMMITS=1;_SILENCE_CXX23_DENORM_DEPRECATION_WARNING;_SILENCE_ALL_CXX23_DEPRECATION_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>
@@ -226,6 +226,7 @@
     <ClInclude Include="Include\CKPE.Common.SafeExit.h" />
     <ClInclude Include="Include\CKPE.Common.SettingCollection.h" />
     <ClInclude Include="Include\CKPE.Common.Threads.h" />
+    <ClInclude Include="Include\CKPE.Common.UiaKnownObjectList.h" />
     <ClInclude Include="Include\CKPE.Common.UIBaseWindow.h" />
     <ClInclude Include="Include\CKPE.Common.UICheckBox.h" />
     <ClInclude Include="Include\CKPE.Common.UICheckboxControl.h" />

@@ -387,6 +387,9 @@
     <ClInclude Include="Include\CKPE.Common.Offset.h">
       <Filter>API</Filter>
     </ClInclude>
+    <ClInclude Include="Include\CKPE.Common.UiaKnownObjectList.h">
+      <Filter>API</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc">

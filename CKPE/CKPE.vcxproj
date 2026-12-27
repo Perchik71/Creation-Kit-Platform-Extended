@@ -202,6 +202,7 @@
     <ClInclude Include="Include\CKPE.SmartPointer.h" />
     <ClInclude Include="Include\CKPE.StringUtils.h" />
     <ClInclude Include="Include\CKPE.Timer.h" />
+    <ClInclude Include="Include\CKPE.UiaProvider.hpp" />
     <ClInclude Include="Include\CKPE.Utils.h" />
     <ClInclude Include="Include\CKPE.Version.h" />
     <ClInclude Include="Include\CKPE.Zipper.h" />

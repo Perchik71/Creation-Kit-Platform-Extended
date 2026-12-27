@@ -14,13 +14,13 @@
 #include <CKPE.Common.Relocation.h>
 #include <CKPE.Common.UIListView.h>
 #include <CKPE.Common.EditorUI.h>
+#include <CKPE.Common.UiaKnownObjectList.h>
 #include <CKPE.Fallout4.VersionLists.h>
 #include <EditorAPI/B/BGSRenderWindow.h>
 #include <EditorAPI/T/TESForm.h>
 #include <EditorAPI/T/TESFile.h>
 #include <EditorAPI/T/TESDataHandler.h>
 #include <Patches/CKPE.Fallout4.Patch.ObjectWindow.h>
-#include <Patches/CKPE.Fallout4.UiaKnownObjectList.h>
 #include <commctrl.h>
 
 #define UI_OBJECT_WINDOW_CHECKBOX			6329
@@ -37,6 +37,7 @@ namespace CKPE
 			OBJWNDS ObjectWindows;
 			ObjectWindow* GlobalObjectWindowBasePtr = nullptr;
 			std::uintptr_t pointer_ObjectWindow_sub = 0;
+			static bool GlobalUIAProviderSupport = true;
 
 			static void ResizeObjectWndChildControls(LPOBJWND lpObjWnd) noexcept(true)
 			{
@@ -274,6 +275,8 @@ namespace CKPE
 			{
 				if (Message == WM_INITDIALOG)
 				{
+					GlobalUIAProviderSupport = _READ_OPTION_BOOL("CreationKit", "bUIAProviderSupport", true);
+
 					auto lpObjWnd = new OBJWND;
 					lpObjWnd->ObjectWindow = Hwnd;
 					lpObjWnd->Controls.TreeList = lpObjWnd->ObjectWindow.GetControl(ObjectControls::kCategoryTree);
@@ -300,8 +303,8 @@ namespace CKPE
 
 					ObjectWindows.emplace(Hwnd, lpObjWnd);
 
-					if (ck_uia::ObjectWindowOptInEnabled())
-						(void)ck_uia::AttachKnownObjectList(Hwnd, lpObjWnd->Controls.ItemList.Handle);
+					if (GlobalUIAProviderSupport)
+						Common::AttachKnownObjectWindow(Hwnd, lpObjWnd->Controls.ItemList.Handle);
 
 					Common::Interface::GetSingleton()->GetDockingManager()->AddWindow((std::uintptr_t)Hwnd);
 					SetWindowPos(Hwnd, nullptr, 0, 0, 0, 0,
@@ -479,8 +482,8 @@ namespace CKPE
 						LPOBJWND lpObjWnd = (*iterator).second;
 						if (lpObjWnd) {
 							ResizeObjectWndChildControls(lpObjWnd);
-							if (wParam && ck_uia::ObjectWindowOptInEnabled())
-								(void)ck_uia::AttachKnownObjectList(Hwnd, GetDlgItem(Hwnd, ObjectControls::kObjectList));
+							if (wParam && GlobalUIAProviderSupport)
+								Common::AttachKnownObjectWindow(Hwnd, GetDlgItem(Hwnd, ObjectControls::kObjectList));
 						}
 					}
 				}
