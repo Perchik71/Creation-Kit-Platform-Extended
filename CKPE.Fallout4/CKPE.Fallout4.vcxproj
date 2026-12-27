@@ -195,6 +195,7 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixLandspaceVNML.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixLoadD3DCompiler.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixPluginTXT.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixDualWieldStackSplit.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixPreviewHairColor.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixQuoteCmdLine.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixRecursiveSorting.cpp" />
@@ -548,6 +549,7 @@
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixLandspaceVNML.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixLoadD3DCompiler.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixPluginTXT.h" />
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixDualWieldStackSplit.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixPreviewHairColor.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixQuoteCmdLine.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixRecursiveSorting.h" />
