@@ -241,6 +241,12 @@ namespace CKPE
 					}
 				}
 
+				namespace BGSInventoryItem
+				{
+					// 1.11.246.0 0x14038F670
+					inline constexpr Common::ID SetStackEquipped{ 619144, 1668609 };
+				}
+
 				namespace BGSDefaultObjectManager
 				{
 					inline constexpr Common::ID Constructor{ 530485 };

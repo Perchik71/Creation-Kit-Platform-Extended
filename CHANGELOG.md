@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [FO4] Fixed the crash on an NPC with two of the same melee weapon (FaceGen export).
 - [SSE] Fixed AA when active gizmo mode.
 - [SSE] Fixed saves OFST patch, no applied due to the introduction of important patches inside the EditorAPI.
 - [SSE] Fixed toggled Markers in Show/Hide window.
