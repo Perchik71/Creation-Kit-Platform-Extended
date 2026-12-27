@@ -226,6 +226,8 @@ class Provider final : public IRawElementProviderSimple,
         return S_OK;
     }
 
+    static constexpr wchar_t kPropName[] = L"CKPE_UIA_Experimental_937";
+    static constexpr UINT_PTR kSubclassId = 937;
 public:
     Provider(std::shared_ptr<State> state, int r = -1, int c = -1)
         : s(std::move(state)), row(r), col(c), gen(s->generation)
@@ -649,12 +651,28 @@ public:
         *out = nullptr;
         if (!valid()) return UIA_E_ELEMENTNOTAVAILABLE;
 
-        auto a = SafeArrayCreateVector(VT_UNKNOWN, 0, ListView_GetSelectedCount(s->hwnd));
+        std::vector<int> selected;
+        try
+        {
+            int approx = ListView_GetSelectedCount(s->hwnd);
+            if (approx > 0) selected.reserve(approx);
+
+            for (int r = ListView_GetNextItem(s->hwnd, -1, LVNI_SELECTED); r >= 0;
+                r = ListView_GetNextItem(s->hwnd, r, LVNI_SELECTED))
+            {
+                selected.push_back(r);
+            }
+        }
+        catch (...)
+        {
+            return E_OUTOFMEMORY;
+        }
+
+        auto a = SafeArrayCreateVector(VT_UNKNOWN, 0, (ULONG)selected.size());
         if (!a) return E_OUTOFMEMORY;
 
         LONG pos = 0;
-        for (int r = ListView_GetNextItem(s->hwnd, -1, LVNI_SELECTED); r >= 0;
-             r = ListView_GetNextItem(s->hwnd, r, LVNI_SELECTED))
+        for (int r : selected)
         {
             auto p = make(r);
             if (!p)
@@ -759,7 +777,7 @@ public:
         if (m == WM_NCDESTROY)
         {
             p->s->alive = false;
-            RemovePropW(h, L"CKPE_UIA_Experimental_937");
+            RemovePropW(h, kPropName);
             RemoveWindowSubclass(h, Subclass, id);
             UiaReturnRawElementProvider(h, 0, 0, nullptr);
             p->Release();
@@ -768,35 +786,48 @@ public:
 
         switch (m)
         {
-            // Структурные изменения: инвалидируем поколение (идентичность строк)
-            case LVM_INSERTITEMA:
-            case LVM_INSERTITEMW:
-            case LVM_DELETEITEM:
-            case LVM_DELETEALLITEMS:
-            case LVM_SETITEMTEXTA:
-            case LVM_SETITEMTEXTW:
-            case LVM_SETITEMCOUNT:
-            case LVM_SORTITEMS:
-            case LVM_SORTITEMSEX:
-            case LVM_INSERTCOLUMNA:
-            case LVM_INSERTCOLUMNW:
-            case LVM_DELETECOLUMN:
-            case LVM_SETITEMA:
-            case LVM_SETITEMW:
-                ++p->s->generation;
-                changed = true;
-                break;
+        // Структурные изменения: инвалидируем поколение (идентичность строк)
+        case LVM_INSERTITEMA:
+        case LVM_INSERTITEMW:
+        case LVM_DELETEITEM:
+        case LVM_DELETEALLITEMS:
+        case LVM_SETITEMCOUNT:
+        case LVM_SORTITEMS:
+        case LVM_SORTITEMSEX:
+        case LVM_INSERTCOLUMNA:
+        case LVM_INSERTCOLUMNW:
+        case LVM_DELETECOLUMN:
+            ++p->s->generation;
+            changed = true;
+            break;
 
-            // FIX: скролл и размер не меняют содержимое — поколение не трогаем,
-            // иначе клиенты теряют кеш, фокус и выделение на каждой прокрутке.
-            // Оставляем только отложенное событие об изменении видимого диапазона
-            case WM_VSCROLL:
-            case WM_MOUSEWHEEL:
-            case LVM_ENSUREVISIBLE:
-            case LVM_SCROLL:
-            case WM_SIZE:
-                changed = true;
-                break;
+            // LVM_SETITEM часто используют для смены состояния/иконки —
+            // сбрасываем поколение только если меняются данные или текст элемента
+        case LVM_SETITEMA:
+        case LVM_SETITEMW:
+        {
+            const auto* item = reinterpret_cast<const LVITEMW*>(l);
+            if (item && (item->mask & (LVIF_TEXT | LVIF_PARAM)))
+            {
+                ++p->s->generation;
+            }
+            changed = true;
+            break;
+        }
+
+        // Изменение текста ячейки, скролл, клавиатура и ресайз не меняют
+        // состав и порядок строк — поколение не трогаем
+        case LVM_SETITEMTEXTA:
+        case LVM_SETITEMTEXTW:
+        case WM_VSCROLL:
+        case WM_HSCROLL:
+        case WM_MOUSEWHEEL:
+        case WM_KEYDOWN:
+        case LVM_ENSUREVISIBLE:
+        case LVM_SCROLL:
+        case WM_SIZE:
+            changed = true;
+            break;
         }
 
         p->AddRef();
@@ -830,7 +861,7 @@ public:
             return AttachResult::Failed;
         }
 
-        if (GetPropW(h, L"CKPE_UIA_Experimental_937"))
+        if (GetPropW(h, kPropName))
         {
             return AttachResult::AlreadyAttached;
         }
@@ -845,15 +876,15 @@ public:
             auto p = new (std::nothrow) Provider(state);
             if (!p) return AttachResult::Failed;
 
-            if (!SetWindowSubclass(h, Subclass, 937, reinterpret_cast<DWORD_PTR>(p)))
+            if (!SetWindowSubclass(h, Subclass, kSubclassId, reinterpret_cast<DWORD_PTR>(p)))
             {
                 p->Release();
                 return AttachResult::Failed;
             }
 
-            if (!SetPropW(h, L"CKPE_UIA_Experimental_937", p))
+            if (!SetPropW(h, kPropName, p))
             {
-                RemoveWindowSubclass(h, Subclass, 937);
+                RemoveWindowSubclass(h, Subclass, kSubclassId);
                 p->Release();
                 return AttachResult::Failed;
             }
@@ -864,6 +895,29 @@ public:
         {
             return AttachResult::Failed;
         }
+    }
+
+    static bool Detach(HWND h)
+    {
+        if (!IsWindow(h) ||
+            GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId())
+        {
+            return false;
+        }
+
+        auto* p = reinterpret_cast<Provider*>(GetPropW(h, kPropName));
+        if (!p) return false;
+
+        p->s->alive = false;
+        RemovePropW(h, kPropName);
+        RemoveWindowSubclass(h, Subclass, kSubclassId);
+
+        // Отвязываем провайдер от HWND в подсистеме UIA,
+        // чтобы клиенты больше не получали старый указатель
+        UiaReturnRawElementProvider(h, 0, 0, nullptr);
+
+        p->Release();
+        return true;
     }
 };
 
