@@ -62,6 +62,9 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixAnimSpeedOrder.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -672,6 +675,9 @@
     <ClInclude Include="Include\EditorAPI\D\DialogExtraFormTypeContext.h">
       <Filter>EditorAPI\D</Filter>
     </ClInclude>
+    <ClInclude Include="Include\EditorAPI\C\CollectionAnimationSpeedContour.h">
+      <Filter>EditorAPI\C</Filter>
+    </ClInclude>
     <ClInclude Include="Include\EditorAPI\C\CompressedArchiveFile.h">
       <Filter>EditorAPI\C</Filter>
     </ClInclude>
@@ -859,6 +865,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixAnimSpeedOrder.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.h">
