@@ -170,7 +170,7 @@ namespace CKPE
 					_MESSAGE("Disabling export FaceGen .DDS files");
 				}
 				else if (_READ_OPTION_BOOL("FaceGen", "bAutoCompressionDDS", false))
-					Relocation(target1, 0x248).WriteCall(&CreateDiffuseCompressDDS);
+					Relocation(target1, 0x248).WriteCall(std::addressof(CreateDiffuseCompressDDS));
 
 				// Don't produce TGA files
 				if (_READ_OPTION_BOOL("FaceGen", "bDisableExportTGA", false))
@@ -189,13 +189,13 @@ namespace CKPE
 				// Allow variable tint mask resolution
 				auto target2 = ID(647183);
 				auto tintResolution = _READ_OPTION_UINT("FaceGen", "uTintMaskResolution", 512);
-				Relocation(target2, 0x5CB).Write(&tintResolution, sizeof(std::uint32_t));
-				Relocation(target2, 0x5D8).Write(&tintResolution, sizeof(std::uint32_t));
+				Relocation(target2, Offset{ 0x5CC, 0x5CB }).Write(std::addressof(tintResolution), sizeof(std::uint32_t));
+				Relocation(target2, Offset{ 0x5D9, 0x5D8 }).Write(std::addressof(tintResolution), sizeof(std::uint32_t));
 				
 				bUseCompresionAsBC7U = _READ_OPTION_BOOL("FaceGen", "bUseCompressionAsBC7U", false);
 
 				// Prevent internal filesystem reloads when exporting FaceGen for many NPCs
-				Relocation(ID(439682)).WriteJump(&sub);
+				Relocation(ID(439682)).WriteJump(std::addressof(sub));
 				Relocation(ID(295619), 0x11A).WriteFill(NOP, 5);
 				
 				pointer_FaceGen_data = ID(43514).Address();

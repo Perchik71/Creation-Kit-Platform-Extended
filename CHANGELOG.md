@@ -10,6 +10,8 @@
 - [SSE] Fixed invalid matrix perspective if the render window was attached at startup.
 - [SSE] Fixed broken docking if the window is reduced below an acceptable level.
 - [SSE] Common fixes module docking.
+- [SSE] Fixed crash in "Validate room/portal alignment" with a deleted room marker.
+- [SSE] Fixed facegen patch for CK 1.5.
 
 ## FO4 0.6 b862
 - [FO4] Fixed markers, such as leveled actors, showing after a cell load when Markers is off.
