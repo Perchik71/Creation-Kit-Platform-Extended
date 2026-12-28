@@ -791,16 +791,16 @@ namespace CKPE
 					Stream.WriteLine("\tXMM%u\t%08X %08X %08X %08X", RegId, p[0], p[1], p[2], p[3]);
 				};
 
-			lamda_xmm_printf(Stream, 0, ctx->Xmm0);
-			lamda_xmm_printf(Stream, 1, ctx->Xmm1);
-			lamda_xmm_printf(Stream, 2, ctx->Xmm2);
-			lamda_xmm_printf(Stream, 3, ctx->Xmm3);
-			lamda_xmm_printf(Stream, 4, ctx->Xmm4);
-			lamda_xmm_printf(Stream, 5, ctx->Xmm5);
-			lamda_xmm_printf(Stream, 6, ctx->Xmm6);
-			lamda_xmm_printf(Stream, 7, ctx->Xmm7);
-			lamda_xmm_printf(Stream, 8, ctx->Xmm8);
-			lamda_xmm_printf(Stream, 9, ctx->Xmm9);
+			lamda_xmm_printf(Stream,  0, ctx->Xmm0);
+			lamda_xmm_printf(Stream,  1, ctx->Xmm1);
+			lamda_xmm_printf(Stream,  2, ctx->Xmm2);
+			lamda_xmm_printf(Stream,  3, ctx->Xmm3);
+			lamda_xmm_printf(Stream,  4, ctx->Xmm4);
+			lamda_xmm_printf(Stream,  5, ctx->Xmm5);
+			lamda_xmm_printf(Stream,  6, ctx->Xmm6);
+			lamda_xmm_printf(Stream,  7, ctx->Xmm7);
+			lamda_xmm_printf(Stream,  8, ctx->Xmm8);
+			lamda_xmm_printf(Stream,  9, ctx->Xmm9);
 			lamda_xmm_printf(Stream, 10, ctx->Xmm10);
 			lamda_xmm_printf(Stream, 11, ctx->Xmm11);
 			lamda_xmm_printf(Stream, 12, ctx->Xmm12);
