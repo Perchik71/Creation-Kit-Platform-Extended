@@ -187,6 +187,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.D3D11.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.DataWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.DeferredDlg.cpp" />
@@ -585,6 +586,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.D3D11.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.DataWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.DeferredDlg.h" />

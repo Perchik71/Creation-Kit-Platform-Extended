@@ -43,6 +43,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.CrashTestRadius.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h>
+#include <Patches/CKPE.SkyrimSE.Patch.CrashValidateRooms.h>
 #include <Patches/CKPE.SkyrimSE.Patch.D3D11.h>
 #include <Patches/CKPE.SkyrimSE.Patch.DataWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.DeferredDlg.h>
@@ -179,6 +180,7 @@ namespace CKPE
 			mgr->Register(new Patch::CrashTestRadius);
 			mgr->Register(new Patch::CrashUploadBNetModWithArchive);
 			mgr->Register(new Patch::CrashUsingMore16NPCForFaceGen);
+			mgr->Register(new Patch::CrashValidateRooms);
 			mgr->Register(new Patch::D3D11);
 			mgr->Register(new Patch::DataWindow);
 			mgr->Register(new Patch::DeferredDlg);
