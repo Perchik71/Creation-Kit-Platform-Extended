@@ -1,6 +1,6 @@
-// Copyright © 2023-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2026 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
-// License: https://www.gnu.org/licenses/lgpl-3.0.html
+// License: https://gnu.org
 
 #include <windows.h>
 #include <commctrl.h>
@@ -37,6 +37,82 @@ namespace CKPE
 {
 	namespace Common
 	{
+		namespace
+		{
+			constexpr DWORD EXCEPTION_CKPE_ASSERT = 'ASRT';
+
+			struct AssertPayload
+			{
+				const char* File;
+				std::int32_t Line;
+				const char* ErrorMessage;
+			};
+
+			bool IsReadableMemory(const void* Address, std::size_t Size = sizeof(std::uintptr_t)) noexcept(true)
+			{
+				if (!Address)
+					return false;
+
+				MEMORY_BASIC_INFORMATION mbi{};
+				if (!VirtualQuery(Address, std::addressof(mbi), sizeof(mbi)))
+					return false;
+
+				if (mbi.State != MEM_COMMIT)
+					return false;
+
+				if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
+					return false;
+
+				constexpr DWORD readableMask =
+					PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+					PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+				if (!(mbi.Protect & readableMask))
+					return false;
+
+				const auto start		= reinterpret_cast<std::uintptr_t>(Address);
+				const auto regionEnd	= reinterpret_cast<std::uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+				return (start + Size) <= regionEnd;
+			}
+
+			bool IsFatalExceptionCode(DWORD Code) noexcept(true)
+			{
+				switch (Code)
+				{
+				case EXCEPTION_ACCESS_VIOLATION:
+				case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
+				case EXCEPTION_DATATYPE_MISALIGNMENT:
+				case EXCEPTION_FLT_DENORMAL_OPERAND:
+				case EXCEPTION_FLT_DIVIDE_BY_ZERO:
+				case EXCEPTION_FLT_INEXACT_RESULT:
+				case EXCEPTION_FLT_INVALID_OPERATION:
+				case EXCEPTION_FLT_OVERFLOW:
+				case EXCEPTION_FLT_STACK_CHECK:
+				case EXCEPTION_FLT_UNDERFLOW:
+				case EXCEPTION_ILLEGAL_INSTRUCTION:
+				case EXCEPTION_IN_PAGE_ERROR:
+				case EXCEPTION_INT_DIVIDE_BY_ZERO:
+				case EXCEPTION_INT_OVERFLOW:
+				case EXCEPTION_INVALID_DISPOSITION:
+				case EXCEPTION_NONCONTINUABLE_EXCEPTION:
+				case EXCEPTION_PRIV_INSTRUCTION:
+				case EXCEPTION_STACK_OVERFLOW:
+				case 'PURE':
+				case 'NEW_':
+				case 'PARM':
+				case 'ABRT':
+				case 'ILLI':
+				case 'TERM':
+				case 'UNEX':
+				case 'ACCS':
+				case EXCEPTION_CKPE_ASSERT:
+					return true;
+				default:
+					return false;
+				}
+			}
+		}
+
 		///////////////////////////////////////////////////
 		/// CrashEvent
 
@@ -69,8 +145,8 @@ namespace CKPE
 			ZydisFormatter Formatter{};
 		public:
 			struct Module { std::uintptr_t Start, End; CKPE::Segment SecCode; };
-			using ModuleMapInfo = std::unordered_map<std::string, Module>;
-			using ArrayMemoryInfo = std::vector<CKPE::Segment>;
+			using ModuleMapInfo		= std::unordered_map<std::string, Module>;
+			using ArrayMemoryInfo	= std::vector<CKPE::Segment>;
 
 			enum AnalyzeItemType
 			{
@@ -95,7 +171,6 @@ namespace CKPE
 				PEXCEPTION_RECORD lpExceptionRecord) noexcept(true);
 			static void PrintSettings(TextFileStream& Stream) noexcept(true);
 			static void PrintSysInfo(TextFileStream& Stream) noexcept(true);
-			//static void PrintMemory(TextFileStream& Stream, ArrayMemoryInfo* Memory) noexcept(true);
 			static void PrintRegistry(TextFileStream& Stream, ModuleMapInfo* Modules, ArrayMemoryInfo* Memory,
 				PEXCEPTION_POINTERS lpExceptionRecord) noexcept(true);
 			static void PrintRegistrySafe(TextFileStream& Stream, ModuleMapInfo* Modules, ArrayMemoryInfo* Memory,
@@ -109,7 +184,7 @@ namespace CKPE
 			static void PrintPatches(TextFileStream& Stream) noexcept(true);
 			static void PrintModules(TextFileStream& Stream, ModuleMapInfo* Modules) noexcept(true);
 
-			static void ContextWriteToCrashLogSafe(TextFileStream& Stream, 
+			static void ContextWriteToCrashLogSafe(TextFileStream& Stream,
 				PEXCEPTION_POINTERS ExceptionInfo) noexcept(true);
 			static void ContextWriteToCrashLog(TextFileStream& Stream, PEXCEPTION_POINTERS ExceptionInfo);
 
@@ -125,13 +200,15 @@ namespace CKPE
 
 		CrashEvent::CrashEvent() noexcept(true)
 		{
-			Trigger = CreateEventA(nullptr, false, false, nullptr);
-			ResetEvent(Trigger);
+			Trigger = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+			if (Trigger)
+				ResetEvent(Trigger);
 		}
 
 		CrashEvent::~CrashEvent() noexcept(true)
 		{
-			CloseHandle(Trigger);
+			if (Trigger)
+				CloseHandle(Trigger);
 		}
 
 		void CrashEvent::IntoProbablyCallStack(std::uintptr_t address) noexcept(true)
@@ -152,11 +229,14 @@ namespace CKPE
 		void CrashEvent::CallError(NT_TIB64* tib) noexcept(true)
 		{
 			Tib = tib;
-			SetEvent(Trigger);
+			if (Trigger)
+				SetEvent(Trigger);
 		}
 
 		bool CrashEvent::Wait() noexcept(true)
 		{
+			if (!Trigger)
+				return false;
 			auto result = WaitForSingleObject(Trigger, INFINITE) == WAIT_OBJECT_0;
 			ResetEvent(Trigger);
 			return result;
@@ -168,8 +248,11 @@ namespace CKPE
 		CrashHandler GlobalCrashHandler;
 		CrashEvent GlobalCrashEvent;
 		Introspection GlobalCrashIntrospection;
-		std::atomic<PEXCEPTION_POINTERS> GlobalCrashDumpExceptionInfo;
-		std::atomic_uint32_t GlobalCrashDumpTargetThreadId;
+		std::atomic<PEXCEPTION_POINTERS> GlobalCrashDumpExceptionInfo{ nullptr };
+		std::atomic_uint32_t GlobalCrashDumpTargetThreadId{ 0 };
+		std::atomic<DWORD> GlobalCrashLastError{ 0 };
+		std::atomic_bool GlobalCrashInProgress{ false };
+		PVOID GlobalVectoredHandlerHandle{ nullptr };
 		HMODULE GlobalModuleList[1024];
 
 		///////////////////////////////////////////////////
@@ -177,21 +260,22 @@ namespace CKPE
 
 		Introspection::Introspection()
 		{
-			if (ZYDIS_SUCCESS(ZydisDecoderInit(&Decoder, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_ADDRESS_WIDTH_64)))
-				if (ZYDIS_SUCCESS(ZydisFormatterInit(&Formatter, ZYDIS_FORMATTER_STYLE_INTEL)))
+			if (ZYDIS_SUCCESS(ZydisDecoderInit(std::addressof(Decoder), ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_ADDRESS_WIDTH_64)))
+				if (ZYDIS_SUCCESS(ZydisFormatterInit(std::addressof(Formatter), ZYDIS_FORMATTER_STYLE_INTEL)))
 					Init = true;
 		}
 
 		bool Introspection::AnalyzeClass(std::uintptr_t Address, AnalyzeInfo* Info,
 			std::uintptr_t RefAddress) const noexcept(true)
 		{
+			if (!IsReadableMemory(reinterpret_cast<const void*>(Address)))
+				return false;
+
 			auto ObjRtti = Common::RTTI::GetSingleton()->Find(Address, false);
 			if (ObjRtti)
 			{
 				Info->Type = aitClass;
 				strcpy_s(Info->Text, ObjRtti->Name);
-				//auto it = Info->Text.find_first_of(' ');
-				//if (it != std::string::npos) Info->Text.erase(0, it + 1);
 
 				std::string s;
 
@@ -236,11 +320,6 @@ namespace CKPE
 
 			if (itMod != Modules->end())
 			{
-				// Address module
-
-				PIMAGE_NT_HEADERS ntHeaders = (PIMAGE_NT_HEADERS)(itMod->second.Start + 
-					((PIMAGE_DOS_HEADER)itMod->second.Start)->e_lfanew);
-
 				if ((Address >= itMod->second.SecCode.GetAddress()) && (Address < itMod->second.SecCode.GetEndAddress()))
 				{
 					Info.Type = aitCode;
@@ -248,10 +327,11 @@ namespace CKPE
 
 					char InstructionText[256];
 					ZydisDecodedInstruction Instruction;
-					if (ZYDIS_SUCCESS(ZydisDecoderDecodeBuffer(&Decoder, (void*)Address, ZYDIS_MAX_INSTRUCTION_LENGTH, 
-						Address, &Instruction)))
+					if (IsReadableMemory(reinterpret_cast<const void*>(Address), ZYDIS_MAX_INSTRUCTION_LENGTH) &&
+						ZYDIS_SUCCESS(ZydisDecoderDecodeBuffer(std::addressof(Decoder), (void*)Address, ZYDIS_MAX_INSTRUCTION_LENGTH,
+							Address, std::addressof(Instruction))))
 					{
-						ZydisFormatterFormatInstruction(&Formatter, &Instruction, InstructionText, ARRAYSIZE(InstructionText));
+						ZydisFormatterFormatInstruction(std::addressof(Formatter), std::addressof(Instruction), InstructionText, ARRAYSIZE(InstructionText));
 						strcat_s(Info.Text, InstructionText);
 						GlobalCrashEvent.IntoProbablyCallStack(Address);
 					}
@@ -278,13 +358,14 @@ namespace CKPE
 							break;
 					}
 
-					if (itMem != Memory->end())
+					if (itMem != Memory->end() && IsReadableMemory(reinterpret_cast<const void*>(Address)))
 					{
+						const auto derefValue = *reinterpret_cast<const std::uintptr_t*>(Address);
 						auto Tib = GlobalCrashEvent.GetTib();
 						if (Tib && (Tib->StackLimit <= Address) && (Tib->StackBase > Address))
 						{
 							// Stack
-							auto RefInfo = Analyze(*(std::uintptr_t*)Address, Modules, Memory);
+							auto RefInfo = Analyze(derefValue, Modules, Memory);
 							if (RefInfo.Type != aitCode)
 							{
 								Info.Type = RefInfo.Type;
@@ -295,26 +376,25 @@ namespace CKPE
 								}
 								else
 								{
-									if (!AnalyzeClass(*(std::uintptr_t*)Address, &Info, Address))
+									if (!AnalyzeClass(derefValue, &Info, Address))
 										Info.Type = aitUnknown;
 								}
 							}
 						}
 						else
 						{
-							if (!AnalyzeClass(*(std::uintptr_t*)Address, &Info, Address))
+							if (!AnalyzeClass(derefValue, std::addressof(Info), Address))
 							{
 								// maybe string
-
 								const auto printable = [](char ch) noexcept(true)
 									{
-										return (((0x20 <= ch) && (ch <= 0x7E)) || (ch == 0x9) || (ch == 0x10));
+										return (((0x20 <= ch) && (ch <= 0x7E)) || (ch == 0x09) || (ch == 0x0A));
 									};
 
-								const auto str = (const char*)Address;
+								const auto str = reinterpret_cast<const char*>(Address);
 								constexpr std::size_t max = 100;
 								std::size_t len = 0;
-								for (; len < max && str[len]; ++len)
+								for (; len < max && IsReadableMemory(str + len, 1) && str[len]; ++len)
 									if (!printable(str[len]))
 										break;
 
@@ -322,7 +402,7 @@ namespace CKPE
 								{
 									Info.Type = aitString;
 									strcat_s(Info.Text, "\"");
-									strcat_s(Info.Text, str);
+									strncat_s(Info.Text, str, len);
 									strcat_s(Info.Text, "\"");
 								}
 							}
@@ -330,16 +410,15 @@ namespace CKPE
 					}
 					else
 					{
-						if (!AnalyzeClass(Address, &Info))
+						if (!AnalyzeClass(Address, std::addressof(Info)))
 						{
 							// maybe part string
-
 							const auto printable = [](char ch) noexcept(true)
 								{
-									return (((0x20 <= ch) && (ch <= 0x7E)) || (ch == 0x9) || (ch == 0x10));
+									return (((0x20 <= ch) && (ch <= 0x7E)) || (ch == 0x09) || (ch == 0x0A));
 								};
 
-							const auto str = (const char*)(&Address);
+							const auto str = reinterpret_cast<const char*>(&Address);
 							constexpr std::size_t max = 8;
 							std::size_t len = 0;
 							for (; len < max && str[len]; ++len)
@@ -367,7 +446,7 @@ namespace CKPE
 			PEXCEPTION_POINTERS ExceptionInfo) noexcept(true)
 		{
 			Stream.WriteString("====== CRASH INFO ======\n\n");
-			
+
 			if (GlobalCrashHandler.OnOutputCKVersion)
 			{
 				std::string str;
@@ -387,34 +466,31 @@ namespace CKPE
 			ModuleMapInfo Modules;
 			ArrayMemoryInfo Memory;
 
-			DWORD cbNeeded;
+			DWORD cbNeeded = 0;
 			auto hProcess = GetCurrentProcess();
-			// Get a list of all the modules in this process.
 			if (EnumProcessModules(hProcess, GlobalModuleList, sizeof(GlobalModuleList), &cbNeeded))
 			{
-				for (DWORD i = 0; i < (cbNeeded / sizeof(HMODULE)); i++)
+				const DWORD count = std::min<DWORD>(cbNeeded / sizeof(HMODULE), ARRAYSIZE(GlobalModuleList));
+				for (DWORD i = 0; i < count; i++)
 				{
 					CHAR szModName[MAX_PATH];
-					// Get the full path to the module's file.
 					if (GetModuleFileNameExA(hProcess, GlobalModuleList[i], szModName, ARRAYSIZE(szModName)))
 					{
-						MODULEINFO Info;
+						MODULEINFO Info{};
 						GetModuleInformation(hProcess, GlobalModuleList[i], &Info, sizeof(MODULEINFO));
-						
+
 						CKPE::Module smodule(GlobalModuleList[i]);
 						smodule.LoadInfo();
 						auto secCode = smodule.GetSegment(CKPE::Segment::text);
 						Modules.insert(Modules.end(),
 							std::make_pair<std::string, Module>(PathFindFileNameA(szModName),
-								{ (uintptr_t)Info.lpBaseOfDll, (uintptr_t)Info.lpBaseOfDll + (uintptr_t)Info.SizeOfImage, 
+								{ (uintptr_t)Info.lpBaseOfDll, (uintptr_t)Info.lpBaseOfDll + (uintptr_t)Info.SizeOfImage,
 								  secCode }));
 					}
 				}
 			}
 
-			MEMORY_BASIC_INFORMATION mbi;
-			ZeroMemory(&mbi, sizeof(mbi));
-
+			MEMORY_BASIC_INFORMATION mbi{};
 			uint64_t Address = 0;
 			while (Address < std::numeric_limits<uint64_t>::max() &&
 				VirtualQuery((LPCVOID)Address, std::addressof(mbi), sizeof(mbi)))
@@ -424,21 +500,23 @@ namespace CKPE
 						(mbi.Protect & PAGE_EXECUTE_READWRITE) || (mbi.Protect & PAGE_EXECUTE_WRITECOPY)))
 					Memory.push_back({ (uintptr_t)mbi.BaseAddress, (uintptr_t)mbi.BaseAddress, mbi.RegionSize });
 
+				if ((mbi.RegionSize == 0) || ((std::numeric_limits<uint64_t>::max() - Address) < mbi.RegionSize))
+					break;
+
 				Address += mbi.RegionSize;
-				ZeroMemory(&mbi, sizeof(mbi));
+				ZeroMemory(std::addressof(mbi), sizeof(mbi));
 			}
 
 			PEXCEPTION_RECORD lpExceptionRecord = ExceptionInfo->ExceptionRecord;
 
-			PrintException(Stream, &Modules, lpExceptionRecord);
+			PrintException(Stream, std::addressof(Modules), lpExceptionRecord);
 			PrintSettings(Stream);
 			PrintSysInfo(Stream);
-			//PrintMemory(Stream, &Memory);
-			PrintRegistrySafe(Stream, &Modules, &Memory, ExceptionInfo);
-			PrintStackSafe(Stream, &Modules, &Memory, ExceptionInfo);
-			PrintCallStackSafe(Stream, &Modules);
+			PrintRegistrySafe(Stream, std::addressof(Modules), std::addressof(Memory), ExceptionInfo);
+			PrintStackSafe(Stream, std::addressof(Modules), std::addressof(Memory), ExceptionInfo);
+			PrintCallStackSafe(Stream, std::addressof(Modules));
 			PrintPatches(Stream);
-			PrintModules(Stream, &Modules);
+			PrintModules(Stream, std::addressof(Modules));
 		}
 
 		void Introspection::ContextWriteToCrashLog(TextFileStream& Stream, PEXCEPTION_POINTERS ExceptionInfo)
@@ -471,7 +549,7 @@ namespace CKPE
 				break;
 			case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
 				ExceptionName = "EXCEPTION_ARRAY_BOUNDS_EXCEEDED";
-				ExceptionDescription = "The thread tried to access an array element that is out of boundsand the underlying hardware supports bounds checking.";
+				ExceptionDescription = "The thread tried to access an array element that is out of bounds and the underlying hardware supports bounds checking.";
 				break;
 			case EXCEPTION_BREAKPOINT:
 				ExceptionName = "EXCEPTION_BREAKPOINT";
@@ -549,32 +627,32 @@ namespace CKPE
 				ExceptionName = "EXCEPTION_STACK_OVERFLOW";
 				ExceptionDescription = "The thread used up its stack.";
 				break;
+			case EXCEPTION_CKPE_ASSERT:
+				ExceptionName = "EXCEPTION_CKPE_ASSERT";
+				ExceptionDescription = "An internal CKPE assertion failed.";
+				break;
 			default:
 				ExceptionName = "EXCEPTION_UNKNOWN";
 				ExceptionDescription = "Unspecified exception.";
 				break;
 			}
 
-			auto Analize = GlobalCrashIntrospection.Analyze((uintptr_t)lpExceptionRecord->ExceptionAddress, 
+			auto Analize = GlobalCrashIntrospection.Analyze((uintptr_t)lpExceptionRecord->ExceptionAddress,
 				Modules, nullptr);
 			ExceptionInstructionText.append(Analize.Text);
-			
-			Stream.WriteLine("\nUnhandled exception ""%s"" at 0x%016llX %s", ExceptionName.c_str(),
-					(std::uintptr_t)lpExceptionRecord->ExceptionAddress, ExceptionInstructionText.c_str());
 
-			// Log exception flags
+			Stream.WriteLine("\nUnhandled exception \"%s\" at 0x%016llX %s", ExceptionName.c_str(),
+				(std::uintptr_t)lpExceptionRecord->ExceptionAddress, ExceptionInstructionText.c_str());
+
 			Stream.WriteLine("Exception Flags: 0x%08X", lpExceptionRecord->ExceptionFlags);
-			// Log number of parameters
 			Stream.WriteLine("Number of Parameters: %u", lpExceptionRecord->NumberParameters);
-			// Description
 			Stream.WriteLine("Exception Description: %s", ExceptionDescription.c_str());
 
-			// Log additional exception information for specific exception types
 			if (lpExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION)
 			{
 				const auto accessType = lpExceptionRecord->ExceptionInformation[0] == 0 ? "read" :
-					lpExceptionRecord->ExceptionInformation[0] == 1 ? "write" :
-					lpExceptionRecord->ExceptionInformation[0] == 8 ? "execute" :
+					(lpExceptionRecord->ExceptionInformation[0] == 1) ? "write" :
+					(lpExceptionRecord->ExceptionInformation[0] == 8) ? "execute" :
 					"unknown";
 				const auto faultAddress = lpExceptionRecord->ExceptionInformation[1];
 				Stream.WriteLine("Access Violation: Tried to %s memory at 0x%016llX", accessType, faultAddress);
@@ -582,26 +660,24 @@ namespace CKPE
 			else if (lpExceptionRecord->ExceptionCode == EXCEPTION_IN_PAGE_ERROR)
 			{
 				const auto accessType = lpExceptionRecord->ExceptionInformation[0] == 0 ? "read" :
-					lpExceptionRecord->ExceptionInformation[0] == 1 ? "write" :
-					lpExceptionRecord->ExceptionInformation[0] == 8 ? "execute" :
+					(lpExceptionRecord->ExceptionInformation[0] == 1) ? "write" :
+					(lpExceptionRecord->ExceptionInformation[0] == 8) ? "execute" :
 					"unknown";
 				const auto faultAddress = lpExceptionRecord->ExceptionInformation[1];
 				const auto ntStatus = lpExceptionRecord->ExceptionInformation[2];
-				Stream.WriteLine("In-Page Error: Tried to %s memory at 0x%016llX, NTSTATUS: 0x%08X", accessType, 
+				Stream.WriteLine("In-Page Error: Tried to %s memory at 0x%016llX, NTSTATUS: 0x%08X", accessType,
 					faultAddress, (uint32_t)ntStatus);
 			}
 			else if (lpExceptionRecord->NumberParameters > 0)
 			{
 				Stream.WriteLine("Exception Information Parameters:");
 				for (DWORD i = 0; i < lpExceptionRecord->NumberParameters; ++i)
-					Stream.WriteLine("\tParameter[%u]: 0x%016llX:", i, lpExceptionRecord->ExceptionInformation[i]);
+					Stream.WriteLine("\tParameter[%u]: 0x%016llX", i, lpExceptionRecord->ExceptionInformation[i]);
 			}
 
-			// Check for nested exceptions
 			if (lpExceptionRecord->ExceptionRecord)
 			{
 				Stream.WriteLine("Nested Exception:");
-				// Recursively print nested exception
 				PrintException(Stream, Modules, lpExceptionRecord->ExceptionRecord);
 			}
 
@@ -623,7 +699,7 @@ namespace CKPE
 			Stream.WriteLine("\tCPU: %s", HardwareInfo::CPU::GetBrand().c_str());
 
 			for (uint8_t i = 0; i < HardwareInfo::GPU::GetCount(); i++)
-				Stream.WriteLine("\tGPU #%u: %s %u Gb", i + 1, 
+				Stream.WriteLine("\tGPU #%u: %s %u Gb", i + 1,
 					HardwareInfo::GPU::GetName(i).c_str(), HardwareInfo::GPU::GetMemorySizeByUint(i));
 
 			auto pm = HardwareInfo::OS::GetPhysicalMemory();
@@ -633,25 +709,10 @@ namespace CKPE
 			Stream.Flush();
 		}
 
-		/*void Introspection::PrintMemory(TextFileStream& Stream, ArrayMemoryInfo* Memory) noexcept(true)
-		{
-			if (!Memory)
-				return;
-
-			fprintf(Stream, "MEMORY:\n");
-
-			uint32_t id = 0;
-			for (auto itM = Memory->begin(); itM != Memory->end(); itM++, id++)
-				fprintf(Stream, "\t[%04u]: %llX / %llX\n", id, itM->Start, itM->End);
-
-			Stream.WriteString("\n");
-			Stream.Flush();
-		}*/
-
 		void Introspection::PrintRegistry(TextFileStream& Stream, ModuleMapInfo* Modules,
 			ArrayMemoryInfo* Memory, PEXCEPTION_POINTERS lpExceptionRecord) noexcept(true)
 		{
-			if (!Modules || !lpExceptionRecord)
+			if (!Modules || !lpExceptionRecord || !lpExceptionRecord->ContextRecord)
 				return;
 
 			Stream.WriteLine("REGISTERS:");
@@ -690,22 +751,23 @@ namespace CKPE
 					}
 				};
 
-			lamda_print_register(Stream, "RAX", (uintptr_t)lpExceptionRecord->ContextRecord->Rax);
-			lamda_print_register(Stream, "RBX", (uintptr_t)lpExceptionRecord->ContextRecord->Rbx);
-			lamda_print_register(Stream, "RCX", (uintptr_t)lpExceptionRecord->ContextRecord->Rcx);
-			lamda_print_register(Stream, "RDX", (uintptr_t)lpExceptionRecord->ContextRecord->Rdx);
-			lamda_print_register(Stream, "RBP", (uintptr_t)lpExceptionRecord->ContextRecord->Rbp);
-			lamda_print_register(Stream, "RSP", (uintptr_t)lpExceptionRecord->ContextRecord->Rsp);
-			lamda_print_register(Stream, "RSI", (uintptr_t)lpExceptionRecord->ContextRecord->Rsi);
-			lamda_print_register(Stream, "RDI", (uintptr_t)lpExceptionRecord->ContextRecord->Rdi);
-			lamda_print_register(Stream, "R8 ", (uintptr_t)lpExceptionRecord->ContextRecord->R8);
-			lamda_print_register(Stream, "R9 ", (uintptr_t)lpExceptionRecord->ContextRecord->R9);
-			lamda_print_register(Stream, "R10", (uintptr_t)lpExceptionRecord->ContextRecord->R10);
-			lamda_print_register(Stream, "R11", (uintptr_t)lpExceptionRecord->ContextRecord->R11);
-			lamda_print_register(Stream, "R12", (uintptr_t)lpExceptionRecord->ContextRecord->R12);
-			lamda_print_register(Stream, "R13", (uintptr_t)lpExceptionRecord->ContextRecord->R13);
-			lamda_print_register(Stream, "R14", (uintptr_t)lpExceptionRecord->ContextRecord->R14);
-			lamda_print_register(Stream, "R15", (uintptr_t)lpExceptionRecord->ContextRecord->R15);
+			const auto ctx = lpExceptionRecord->ContextRecord;
+			lamda_print_register(Stream, "RAX", (uintptr_t)ctx->Rax);
+			lamda_print_register(Stream, "RBX", (uintptr_t)ctx->Rbx);
+			lamda_print_register(Stream, "RCX", (uintptr_t)ctx->Rcx);
+			lamda_print_register(Stream, "RDX", (uintptr_t)ctx->Rdx);
+			lamda_print_register(Stream, "RBP", (uintptr_t)ctx->Rbp);
+			lamda_print_register(Stream, "RSP", (uintptr_t)ctx->Rsp);
+			lamda_print_register(Stream, "RSI", (uintptr_t)ctx->Rsi);
+			lamda_print_register(Stream, "RDI", (uintptr_t)ctx->Rdi);
+			lamda_print_register(Stream, "R8 ", (uintptr_t)ctx->R8);
+			lamda_print_register(Stream, "R9 ", (uintptr_t)ctx->R9);
+			lamda_print_register(Stream, "R10", (uintptr_t)ctx->R10);
+			lamda_print_register(Stream, "R11", (uintptr_t)ctx->R11);
+			lamda_print_register(Stream, "R12", (uintptr_t)ctx->R12);
+			lamda_print_register(Stream, "R13", (uintptr_t)ctx->R13);
+			lamda_print_register(Stream, "R14", (uintptr_t)ctx->R14);
+			lamda_print_register(Stream, "R15", (uintptr_t)ctx->R15);
 
 			auto lamda_is_rflag = [](DWORD Flags, uint8_t bit) -> uint8_t
 				{
@@ -713,42 +775,38 @@ namespace CKPE
 				};
 
 			Stream.WriteLine("\n\tZF\t%u\tPF\t%u\tAF\t%u\n\tOF\t%u\tSF\t%u\tDF\t%u\n\tCF\t%u\tTF\t%u\tIF\t%u\n",
-				lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 6), lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 2),
-				lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 4), lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 11),
-				lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 7), lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 10),
-				lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 0), lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 8),
-				lamda_is_rflag(lpExceptionRecord->ContextRecord->EFlags, 9));
+				lamda_is_rflag(ctx->EFlags, 6), lamda_is_rflag(ctx->EFlags, 2),
+				lamda_is_rflag(ctx->EFlags, 4), lamda_is_rflag(ctx->EFlags, 11),
+				lamda_is_rflag(ctx->EFlags, 7), lamda_is_rflag(ctx->EFlags, 10),
+				lamda_is_rflag(ctx->EFlags, 0), lamda_is_rflag(ctx->EFlags, 8),
+				lamda_is_rflag(ctx->EFlags, 9));
 
-			Stream.WriteLine("\tLastError\t%08X\n", GetLastError());
+			Stream.WriteLine("\tLastError\t%08X\n", GlobalCrashLastError.load());
 			Stream.WriteLine("\tGS\t%04X\tFS\t%04X\n\tES\t%04X\tDS\t%04X\n\tCS\t%04X\tSS\t%04X\n",
-				lpExceptionRecord->ContextRecord->SegGs, lpExceptionRecord->ContextRecord->SegFs, lpExceptionRecord->ContextRecord->SegEs,
-				lpExceptionRecord->ContextRecord->SegDs, lpExceptionRecord->ContextRecord->SegCs, lpExceptionRecord->ContextRecord->SegSs);
+				ctx->SegGs, ctx->SegFs, ctx->SegEs, ctx->SegDs, ctx->SegCs, ctx->SegSs);
 
 			auto lamda_xmm_printf = [](TextFileStream& Stream, uint8_t RegId, M128A Reg)
 				{
 					auto p = (DWORD*)&Reg;
-					//auto pf = (float*)&Reg;
-					//fprintf(Stream, "\tXMM%u\t%08X (%.6f)\t%08X (%.6f)\t%08X (%.6f)\t%08X (%.6f)\n", RegId, 
-					//	p[0], pf[0], p[1], pf[1], p[2], pf[2], p[3], pf[3]);
 					Stream.WriteLine("\tXMM%u\t%08X %08X %08X %08X", RegId, p[0], p[1], p[2], p[3]);
 				};
 
-			lamda_xmm_printf(Stream, 0, lpExceptionRecord->ContextRecord->Xmm0);
-			lamda_xmm_printf(Stream, 1, lpExceptionRecord->ContextRecord->Xmm1);
-			lamda_xmm_printf(Stream, 2, lpExceptionRecord->ContextRecord->Xmm2);
-			lamda_xmm_printf(Stream, 3, lpExceptionRecord->ContextRecord->Xmm3);
-			lamda_xmm_printf(Stream, 4, lpExceptionRecord->ContextRecord->Xmm4);
-			lamda_xmm_printf(Stream, 5, lpExceptionRecord->ContextRecord->Xmm5);
-			lamda_xmm_printf(Stream, 6, lpExceptionRecord->ContextRecord->Xmm6);
-			lamda_xmm_printf(Stream, 7, lpExceptionRecord->ContextRecord->Xmm7);
-			lamda_xmm_printf(Stream, 8, lpExceptionRecord->ContextRecord->Xmm8);
-			lamda_xmm_printf(Stream, 9, lpExceptionRecord->ContextRecord->Xmm9);
-			lamda_xmm_printf(Stream, 10, lpExceptionRecord->ContextRecord->Xmm10);
-			lamda_xmm_printf(Stream, 11, lpExceptionRecord->ContextRecord->Xmm11);
-			lamda_xmm_printf(Stream, 12, lpExceptionRecord->ContextRecord->Xmm12);
-			lamda_xmm_printf(Stream, 13, lpExceptionRecord->ContextRecord->Xmm13);
-			lamda_xmm_printf(Stream, 14, lpExceptionRecord->ContextRecord->Xmm14);
-			lamda_xmm_printf(Stream, 15, lpExceptionRecord->ContextRecord->Xmm15);
+			lamda_xmm_printf(Stream, 0, ctx->Xmm0);
+			lamda_xmm_printf(Stream, 1, ctx->Xmm1);
+			lamda_xmm_printf(Stream, 2, ctx->Xmm2);
+			lamda_xmm_printf(Stream, 3, ctx->Xmm3);
+			lamda_xmm_printf(Stream, 4, ctx->Xmm4);
+			lamda_xmm_printf(Stream, 5, ctx->Xmm5);
+			lamda_xmm_printf(Stream, 6, ctx->Xmm6);
+			lamda_xmm_printf(Stream, 7, ctx->Xmm7);
+			lamda_xmm_printf(Stream, 8, ctx->Xmm8);
+			lamda_xmm_printf(Stream, 9, ctx->Xmm9);
+			lamda_xmm_printf(Stream, 10, ctx->Xmm10);
+			lamda_xmm_printf(Stream, 11, ctx->Xmm11);
+			lamda_xmm_printf(Stream, 12, ctx->Xmm12);
+			lamda_xmm_printf(Stream, 13, ctx->Xmm13);
+			lamda_xmm_printf(Stream, 14, ctx->Xmm14);
+			lamda_xmm_printf(Stream, 15, ctx->Xmm15);
 
 			Stream.WriteString("\n");
 			Stream.Flush();
@@ -804,7 +862,7 @@ namespace CKPE
 		void Introspection::PrintStack(TextFileStream& Stream, ModuleMapInfo* Modules,
 			ArrayMemoryInfo* Memory, PEXCEPTION_POINTERS lpExceptionInfo) noexcept(true)
 		{
-			if (!lpExceptionInfo || !Modules)
+			if (!lpExceptionInfo || !lpExceptionInfo->ContextRecord || !Modules)
 				return;
 
 			Stream.WriteLine("STACK:");
@@ -814,7 +872,7 @@ namespace CKPE
 				Stream.WriteLine("\tFAILED TO READ TIB");
 			else
 			{
-				uintptr_t stack_end = tib->StackBase;
+				uintptr_t stack_end  = tib->StackBase;
 				uintptr_t stack_base = tib->StackLimit;
 				uintptr_t stack_last = lpExceptionInfo->ContextRecord->Rsp;
 				uintptr_t stack_iter = stack_last;
@@ -823,11 +881,18 @@ namespace CKPE
 
 				while ((stack_iter < (stack_end - 8)) && ((stack_iter - stack_last) < 0x2500))
 				{
-					std::string AnalizeText;
-					auto Analize = GlobalCrashIntrospection.Analyze(*(uintptr_t*)stack_iter, Modules, Memory);
+					if (!IsReadableMemory(reinterpret_cast<const void*>(stack_iter), sizeof(uintptr_t)))
+					{
+						Stream.WriteLine("\t[RSP+%-*X] <UNREADABLE MEMORY AT 0x%016llX>",
+							4, (uint32_t)(stack_iter - stack_last), stack_iter);
+						break;
+					}
 
-					Stream.WriteString("\t[RSP+%-*X] 0x%-*llX ", 4, (uint32_t)(stack_iter - stack_last), 16, 
-						*(uintptr_t*)stack_iter);
+					const uintptr_t stackValue = *reinterpret_cast<const uintptr_t*>(stack_iter);
+					auto Analize = GlobalCrashIntrospection.Analyze(stackValue, Modules, Memory);
+
+					Stream.WriteString("\t[RSP+%-*X] 0x%-*llX ", 4, (uint32_t)(stack_iter - stack_last), 16,
+						stackValue);
 
 					switch (Analize.Type)
 					{
@@ -838,10 +903,10 @@ namespace CKPE
 						Stream.WriteLine("(HINSTANCE*) %s", Analize.Text);
 						break;
 					case Introspection::aitNumber:
-						if (*(uintptr_t*)stack_iter >> 63)
-							Stream.WriteLine("(size_t) [uint: %llu int: %lld]", *(uintptr_t*)stack_iter, *(ptrdiff_t*)stack_iter);
+						if (stackValue >> 63)
+							Stream.WriteLine("(size_t) [uint: %llu int: %lld]", stackValue, (ptrdiff_t)stackValue);
 						else
-							Stream.WriteLine("(size_t) [%llu]", *(uintptr_t*)stack_iter);
+							Stream.WriteLine("(size_t) [%llu]", stackValue);
 						break;
 					case Introspection::aitClass:
 						if (!Analize.Additional[0])
@@ -925,10 +990,27 @@ namespace CKPE
 
 		static LONG WINAPI DumpExceptionHandler(PEXCEPTION_POINTERS ExceptionInfo) noexcept(true)
 		{
-			GlobalCrashDumpExceptionInfo = ExceptionInfo;
-			GlobalCrashDumpTargetThreadId = GetCurrentThreadId();
+			if (!ExceptionInfo || !ExceptionInfo->ExceptionRecord)
+				return EXCEPTION_CONTINUE_SEARCH;
+
+			const DWORD code = ExceptionInfo->ExceptionRecord->ExceptionCode;
+			if (!IsFatalExceptionCode(code))
+				return EXCEPTION_CONTINUE_SEARCH;
+
+			if (IsDebuggerPresent() && (code != EXCEPTION_CKPE_ASSERT))
+				return EXCEPTION_CONTINUE_SEARCH;
+
+			bool expected = false;
+			if (!GlobalCrashInProgress.compare_exchange_strong(expected, true))
+			{
+				Sleep(INFINITE);
+				return EXCEPTION_CONTINUE_SEARCH;
+			}
+
+			GlobalCrashLastError			= GetLastError();
+			GlobalCrashDumpExceptionInfo	= ExceptionInfo;
+			GlobalCrashDumpTargetThreadId	= GetCurrentThreadId();
 			GlobalCrashEvent.CallError((NT_TIB64*)__readgsqword(0x30));
-			// wait always (app no close)
 			Sleep(INFINITE);
 
 			return EXCEPTION_CONTINUE_SEARCH;
@@ -936,44 +1018,39 @@ namespace CKPE
 
 		void CrashHandler::SetProcessExceptionHandlers() noexcept(true)
 		{
-			// Install top-level SEH handler
+			if (!GlobalVectoredHandlerHandle)
+				GlobalVectoredHandlerHandle = AddVectoredExceptionHandler(1, DumpExceptionHandler);
+
 			SetUnhandledExceptionFilter(DumpExceptionHandler);
 
-			// Catch pure virtual function calls
 			_set_purecall_handler([]()
 				{
 					RaiseException('PURE', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Catch new operator memory allocation exceptions
 			_set_new_handler([](size_t) -> int
 				{
 					RaiseException('NEW_', EXCEPTION_NONCONTINUABLE, 0, NULL);
 					return 0;
 				});
 
-			// Catch invalid parameter exceptions
 			_set_invalid_parameter_handler([](LPCWSTR, LPCWSTR, LPCWSTR, uint32_t, uintptr_t)
 				{
 					RaiseException('PARM', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Set up C++ signal handlers
 			_set_abort_behavior(_CALL_REPORTFAULT, _CALL_REPORTFAULT);
 
-			// Catch an abnormal program termination
 			signal(SIGABRT, [](int)
 				{
 					RaiseException('ABRT', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Catch illegal instruction handler
 			signal(SIGINT, [](int)
 				{
 					RaiseException('ILLI', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Catch a termination request
 			signal(SIGTERM, [](int)
 				{
 					RaiseException('TERM', EXCEPTION_NONCONTINUABLE, 0, NULL);
@@ -982,48 +1059,56 @@ namespace CKPE
 
 		void CrashHandler::SetThreadExceptionHandlers() noexcept(true)
 		{
+			ULONG stackGuarantee = 0x8000;
+			SetThreadStackGuarantee(std::addressof(stackGuarantee));
+
 #if _HAS_EXCEPTIONS
-			// Catch terminate() calls
 			set_terminate([]()
 				{
 					RaiseException('TERM', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 #else
-			// Catch unexpected() calls
 			set_unexpected([]()
 				{
 					RaiseException('UNEX', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
-#endif // ^^^ !_HAS_EXCEPTIONS ^^^
+#endif
 
-			// Catch a floating point error
 			signal(SIGFPE, [](int)
 				{
 					RaiseException('PARM', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Catch an illegal instruction
 			signal(SIGILL, [](int)
 				{
 					RaiseException('ILLI', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 
-			// Catch illegal storage access errors
 			signal(SIGSEGV, [](int)
 				{
 					RaiseException('ACCS', EXCEPTION_NONCONTINUABLE, 0, NULL);
 				});
 		}
 
-		static bool TryMiniDumpWriteDump(HANDLE hProcess, DWORD ProcessId, 
-			HANDLE hFile, MINIDUMP_TYPE DumpType, PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam, 
+		void CrashHandler::InstallForCurrentThread() noexcept(true)
+		{
+			SetThreadExceptionHandlers();
+		}
+
+		void CrashHandler::TriggerAssert(const char* File, std::int32_t Line, const char* ErrorMessage) noexcept(true)
+		{
+			AssertPayload payload{ File ? File : "", Line, ErrorMessage ? ErrorMessage : "" };
+			ULONG_PTR args[1]{ reinterpret_cast<ULONG_PTR>(&payload) };
+			RaiseException(EXCEPTION_CKPE_ASSERT, EXCEPTION_NONCONTINUABLE, 1, args);
+		}
+
+		static bool TryMiniDumpWriteDump(HANDLE hProcess, DWORD ProcessId,
+			HANDLE hFile, MINIDUMP_TYPE DumpType, PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam,
 			PMINIDUMP_USER_STREAM_INFORMATION UserStreamParam, PMINIDUMP_CALLBACK_INFORMATION CallbackParam)
 		{
-			// Crashes RtlInitStrings (maybe not produce a valid stack trace for the calling thread)
-			// https://learn.microsoft.com/en-us/windows/win32/api/minidumpapiset/nf-minidumpapiset-minidumpwritedump
 			__try
 			{
-				return MiniDumpWriteDump(hProcess, ProcessId, hFile, DumpType, ExceptionParam, 
+				return MiniDumpWriteDump(hProcess, ProcessId, hFile, DumpType, ExceptionParam,
 					UserStreamParam, CallbackParam);
 			}
 			__except (1)
@@ -1048,13 +1133,13 @@ namespace CKPE
 			constexpr static auto CrashReportFName = "CreationKitPlatformExtendedCrashReport.log";
 
 			static CrashDlgParam Param;
-			Param.File = File;
-			Param.Line = Line;
-			Param.ErrorMessage = ErrorMessage;
+			Param.File			= File;
+			Param.Line			= Line;
+			Param.ErrorMessage  = ErrorMessage;
 			Param.ExceptionInfo = pExceptionInfo;
 
 			static auto proc = [](HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lParam) -> INT_PTR {
-				static HFONT CaptionFont = nullptr;
+				static HFONT CaptionFont  = nullptr;
 				static HBITMAP CKPEFemale = nullptr;
 				static HBITMAP ErrorImage = nullptr;
 
@@ -1115,14 +1200,14 @@ namespace CKPE
 							SetWindowTextA(WndDetails, "ASSERTION: \r\n\r\n");
 						else
 						{
-							auto ErrMsg = StringUtils::FormatString("CKPE_ASSERTION: \"%s\" line: %d\r\n\r\n", 
+							auto ErrMsg = StringUtils::FormatString("CKPE_ASSERTION: \"%s\" line: %d\r\n\r\n",
 								Param->File, Param->Line);
 							SetWindowTextA(WndDetails, ErrMsg.c_str());
 						}
 
 						int index = GetWindowTextLengthA(WndDetails);
 						SendMessageA(WndDetails, EM_SETSEL, (WPARAM)index, (LPARAM)index);
-						SendMessageA(WndDetails, EM_REPLACESEL, 0, (LPARAM)Param->ErrorMessage);
+						SendMessageA(WndDetails, EM_REPLACESEL, 0, (LPARAM)(Param->ErrorMessage ? Param->ErrorMessage : ""));
 
 						index = GetWindowTextLengthA(WndDetails);
 						SendMessageA(WndDetails, EM_SETSEL, (WPARAM)index, (LPARAM)index);
@@ -1132,7 +1217,7 @@ namespace CKPE
 						if (Param->ExceptionInfo && ((fsize > 10) && (fsize <= 499000)))
 						{
 							TextFileStream stm(CrashReportFName, FileStream::fmOpenRead);
-							
+
 							char* chSep = nullptr;
 							auto TextData = std::make_unique<char[]>(2048);
 
@@ -1177,12 +1262,12 @@ namespace CKPE
 							SHELLEXECUTEINFOW ExecInfo;
 							ZeroMemory(&ExecInfo, sizeof(ExecInfo));
 
-							ExecInfo.cbSize = sizeof(ExecInfo);
-							ExecInfo.fMask = SEE_MASK_NOCLOSEPROCESS;
-							ExecInfo.lpVerb = L"open";
-							ExecInfo.lpFile = item.szUrl;
-							ExecInfo.lpParameters = L"";
-							ExecInfo.nShow = SW_SHOW;
+							ExecInfo.cbSize			= sizeof(ExecInfo);
+							ExecInfo.fMask			= SEE_MASK_NOCLOSEPROCESS;
+							ExecInfo.lpVerb			= L"open";
+							ExecInfo.lpFile			= item.szUrl;
+							ExecInfo.lpParameters	= L"";
+							ExecInfo.nShow			= SW_SHOW;
 
 							ShellExecuteExW(&ExecInfo);
 						}
@@ -1226,17 +1311,14 @@ namespace CKPE
 			if (DialogBoxParamA((HINSTANCE)Interface::GetSingleton()->GetInstanceDLL(),
 				MAKEINTRESOURCE(IDD_CRASHDIALOG), nullptr, proc, (LPARAM)&Param) == IDOK)
 			{
-				bool dumpWritten = false;
 				auto BigDump = _READ_OPTION_BOOL("Crashes", "bGenerateFullDump", false);
 
-				// Create a dump in the same folder of the exe itself
 				SYSTEMTIME sysTime;
-
 				auto exePath = PathUtils::GetApplicationFileName();
 				GetSystemTime(&sysTime);
 
-				auto zip_fname = StringUtils::FormatString(L"%s_%4d%02d%02d_%02d%02d%02d.zip", 
-					PathUtils::ExtractFileName(exePath).c_str(), sysTime.wYear, sysTime.wMonth, sysTime.wDay, 
+				auto zip_fname = StringUtils::FormatString(L"%s_%4d%02d%02d_%02d%02d%02d.zip",
+					PathUtils::ExtractFileName(exePath).c_str(), sysTime.wYear, sysTime.wMonth, sysTime.wDay,
 					sysTime.wHour, sysTime.wMinute, sysTime.wSecond);
 				PathUtils::CreateFolder(PathUtils::GetCKPELogsPath() + L"Crashes");
 				zip_fname = PathUtils::GetCKPELogsPath() + L"Crashes\\" + zip_fname;
@@ -1244,10 +1326,8 @@ namespace CKPE
 				std::vector<std::string> slist;
 				slist.push_back(StringUtils::Utf16ToWinCP(PathUtils::GetCKPELogsPath() + L"CreationKitPlatformExtended.log"));
 
-				// Close and added archive the log's
 				Interface::GetSingleton()->GetLogger()->Close();
 
-				// Generate minidump
 				if (Param.ExceptionInfo)
 				{
 					auto minidump_fname = PathUtils::ChangeFileExt(zip_fname, L".dmp");
@@ -1257,9 +1337,9 @@ namespace CKPE
 					{
 						MINIDUMP_EXCEPTION_INFORMATION dumpInfo
 						{
-							.ThreadId = GlobalCrashDumpTargetThreadId.load(),
-							.ExceptionPointers = Param.ExceptionInfo,
-							.ClientPointers = FALSE,
+							.ThreadId			= GlobalCrashDumpTargetThreadId.load(),
+							.ExceptionPointers	= Param.ExceptionInfo,
+							.ClientPointers		= FALSE,
 						};
 
 						UINT32 dumpFlags =
@@ -1303,9 +1383,9 @@ namespace CKPE
 				for (size_t i = 1; i < slist.size(); i++)
 					DeleteFileA(slist[i].c_str());
 			}
-			
+
 			DeleteFileA(CrashReportFName);
-			
+
 			if (IsDebuggerPresent())
 			{
 				if (Param.ErrorMessage)
@@ -1331,6 +1411,20 @@ namespace CKPE
 						return;
 
 					auto ehInfo = GlobalCrashDumpExceptionInfo.load();
+					if (!ehInfo || !ehInfo->ExceptionRecord)
+						return;
+
+					if ((ehInfo->ExceptionRecord->ExceptionCode == EXCEPTION_CKPE_ASSERT) &&
+						(ehInfo->ExceptionRecord->NumberParameters >= 1) &&
+						ehInfo->ExceptionRecord->ExceptionInformation[0])
+					{
+						const auto* payload = reinterpret_cast<const AssertPayload*>(
+							ehInfo->ExceptionRecord->ExceptionInformation[0]);
+						GlobalCrashHandler.AssertWithCrashReport(
+							payload->File, payload->Line, payload->ErrorMessage, ehInfo);
+						return;
+					}
+
 					const char* reason = nullptr;
 
 					switch (ehInfo->ExceptionRecord->ExceptionCode)

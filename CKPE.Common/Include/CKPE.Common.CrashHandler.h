@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -34,7 +34,9 @@ namespace CKPE
 			virtual ~CrashHandler() noexcept(true) = default;
 
 			void Install() noexcept(true);
+			void InstallForCurrentThread() noexcept(true);
 
+			static void TriggerAssert(const char* File, std::int32_t Line, const char* ErrorMessage) noexcept(true);
 			static CrashHandler* GetSingleton() noexcept(true);
 		};
 	}
