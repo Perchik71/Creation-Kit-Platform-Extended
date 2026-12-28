@@ -70,8 +70,7 @@ namespace CKPE
 
 			bool CrashValidateRooms::DoQuery() const noexcept(true)
 			{
-				// The offsets in the functions have been checked with this version only
-				return VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0;
+				return true;
 			}
 
 			bool CrashValidateRooms::DoActive([[maybe_unused]] Common::RelocatorDB::PatchDB* db) noexcept(true)
@@ -103,10 +102,10 @@ namespace CKPE
 				//   call <NiPointer::get>
 				//   test rax, rax
 
-				Relocation(portal_callback, 0x25).WriteCall(&CrashValidateRoomsGetRef);		// portal marker
-				Relocation(portal_callback, 0x112).WriteCall(&CrashValidateRoomsGetRef);	// first room of the portal
-				Relocation(portal_callback, 0x13D).WriteCall(&CrashValidateRoomsGetRef);	// second room of the portal
-				Relocation(room_callback, 0x27).WriteCall(&CrashValidateRoomsGetRef);		// room marker
+				Relocation(portal_callback, 0x25).WriteCall(std::addressof(CrashValidateRoomsGetRef));						// portal marker
+				Relocation(portal_callback, 0x112).WriteCall(std::addressof(CrashValidateRoomsGetRef));						// first room of the portal
+				Relocation(portal_callback, Offset{ 0x128, 0x13D }).WriteCall(std::addressof(CrashValidateRoomsGetRef));	// second room of the portal
+				Relocation(room_callback, 0x27).WriteCall(std::addressof(CrashValidateRoomsGetRef));						// room marker
 
 				// There is no check for the linked rooms (XLRM) of a room marker. Four getters in a row are
 				// replaced with one function, this leaves enough space for the missing check:
@@ -118,11 +117,14 @@ namespace CKPE
 				//   nop...
 				//   mov rdx, rax									; +0x976
 
-				const Relocation linked_room(room_callback, 0x959);
+				Offset link_room_begin{ 0x944, 0x959 };
+				Offset link_room_end{ 0x961, 0x976 };
 
-				SafeWrite::WriteNop(linked_room.Address(), 0x976 - 0x959);
+				const Relocation linked_room(room_callback, link_room_begin);
+
+				SafeWrite::WriteNop(linked_room.Address(), link_room_end.Value() - link_room_begin.Value());
 				SafeWrite::Write(linked_room.Address() + 5, { 0x48, 0x85, 0xC0, 0x0F, 0x84, 0x73, 0x10, 0x00, 0x00 });
-				linked_room.WriteCall(&CrashValidateRoomsGetHalfExtents);
+				linked_room.WriteCall(std::addressof(CrashValidateRoomsGetHalfExtents));
 
 				return true;
 			}
