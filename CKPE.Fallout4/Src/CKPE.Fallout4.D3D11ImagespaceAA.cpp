@@ -62,30 +62,36 @@ namespace CKPE
 				auto FrameDesc = _Frame->GetDesc();
 
 				CD3D11_SHADER_RESOURCE_VIEW_DESC ResFrameDesc(D3D11_SRV_DIMENSION::D3D11_SRV_DIMENSION_TEXTURE2D, FrameDesc->Format);
-				CD3D11_RENDER_TARGET_VIEW_DESC RTVDesc(D3D11_RTV_DIMENSION::D3D11_RTV_DIMENSION_TEXTURE2D, FrameDesc->Format);
+				CD3D11_RENDER_TARGET_VIEW_DESC   RTVDesc(D3D11_RTV_DIMENSION::D3D11_RTV_DIMENSION_TEXTURE2D, FrameDesc->Format);
 
 				auto This = const_cast<D3D11ImagespaceAA*>(this);
-				This->_Data.tilesize.x = 1.0f / FrameDesc->Width;
-				This->_Data.tilesize.y = 1.0f / FrameDesc->Height;
+				This->_Data.tilesize.x = 1.f / FrameDesc->Width;
+				This->_Data.tilesize.y = 1.f / FrameDesc->Height;
 
 				if (!_DataBuffer->Create(reinterpret_cast<const void*>(std::addressof(This->_Data)), sizeof(D3D11ImagespaceAA::Data),
-						D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE))
+					D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE))
 					return;
 
 				_State->PushState();
 
-				try 
+				try
 				{
-					::RECT ClientRect;
-					GetClientRect(_hWindow, std::addressof(ClientRect));
+					auto Eng = D3D11ShaderEngine::Singleton.GetSingleton();
 
-					// Setup viewport
-					D3D11_VIEWPORT vp;
-					ZeroMemory(std::addressof(vp), sizeof(D3D11_VIEWPORT));
-					vp.Width	= ClientRect.right;
-					vp.Height	= ClientRect.bottom;
+					// Явно привязываем BackBuffer текущего SwapChain как цель рендеринга
+					if (!_RTVFrame->Create(Back.Get(), std::addressof(RTVDesc)))
+					{
+						_State->PopState();
+						return;
+					}
+					ID3D11RenderTargetView* rtv = _RTVFrame->Get();
+					Eng->DeviceContext()->OMSetRenderTargets(1, &rtv, nullptr);
+
+					// Setup viewport строго по размерам BackBuffer'а текущего окна
+					D3D11_VIEWPORT vp{};
+					vp.Width	= static_cast<float>(FrameDesc->Width);
+					vp.Height	= static_cast<float>(FrameDesc->Height);
 					vp.MaxDepth = 1.0f;
-					auto Eng	= D3D11ShaderEngine::Singleton.GetSingleton();
 
 					Eng->DeviceContext()->RSSetViewports(1, std::addressof(vp));
 
@@ -115,7 +121,7 @@ namespace CKPE
 				{
 					_ERROR("[ERROR] D3D11ImagespaceAA: %s", e.what());
 				}
-				
+
 				_State->PopState();
 			}
 		}

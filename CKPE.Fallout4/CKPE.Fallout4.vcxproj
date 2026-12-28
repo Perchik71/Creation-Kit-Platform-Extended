@@ -570,7 +570,6 @@
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.ModernThemePatchAdditional.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.NavMeshWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.ObjectWindow.h" />
-    <ClInclude Include="Include\Patches\CKPE.Fallout4.UiaKnownObjectList.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.OptimizationLoad.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.PapyrusEditorLimit.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.PreCombined.h" />

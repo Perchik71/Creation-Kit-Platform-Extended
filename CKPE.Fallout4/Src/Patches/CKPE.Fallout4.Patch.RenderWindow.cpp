@@ -56,6 +56,28 @@ namespace CKPE
 			};
 			static Area* _TempDrawArea, rcSafeDrawArea;
 
+			static bool GetRenderTargetSize(ID3D11RenderTargetView* a_rtv, UINT& a_width, UINT& a_height) noexcept
+			{
+				Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+				a_rtv->GetResource(&resource);
+				if (!resource)
+					return false;
+
+				Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+				auto hr = resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(texture.GetAddressOf()));
+				if (FAILED(hr) || !texture) {
+					return false;
+				}
+
+				D3D11_TEXTURE2D_DESC desc;
+				texture->GetDesc(std::addressof(desc));
+
+				a_width = desc.Width;
+				a_height = desc.Height;
+
+				return true;
+			}
+
 			RenderWindow::RenderWindow() : Common::PatchBaseWindow()
 			{
 				SetName("Render Window");
@@ -288,15 +310,15 @@ namespace CKPE
 
 				if (pointer_d3d11DeviceContext && gGlobAddrDeviceContext)
 				{
+					Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pRenderTargetView;
+					Microsoft::WRL::ComPtr<ID3D11DepthStencilView> pDepthStencilView;
+					pointer_d3d11DeviceContext->OMGetRenderTargets(1, pRenderTargetView.GetAddressOf(),
+						pDepthStencilView.GetAddressOf());
+
 					auto RenderTarget = (ID3D11RenderTargetView**)(gGlobAddrDeviceContext + 0x88);
 					auto RenderTarget2 = (ID3D11RenderTargetView**)(gGlobAddrDeviceContext + 0xA48);	// Used by gizmo enabled
 					if (RenderTarget && RenderTarget2)
 					{
-						Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pRenderTargetView;
-						Microsoft::WRL::ComPtr<ID3D11DepthStencilView> pDepthStencilView;
-						pointer_d3d11DeviceContext->OMGetRenderTargets(1, pRenderTargetView.GetAddressOf(),
-							pDepthStencilView.GetAddressOf());
-
 						if (pRenderTargetView.Get() == *RenderTarget2)
 						{
 							pointer_d3d11DeviceContext->OMSetRenderTargets(1, RenderTarget, nullptr);
@@ -304,7 +326,7 @@ namespace CKPE
 							ImGuiDrawInfo();
 							pointer_d3d11DeviceContext->OMSetRenderTargets(1, RenderTarget2, pDepthStencilView.Get());
 						}
-						else if (pRenderTargetView.Get() == *RenderTarget)
+						else
 						{
 							Root->_ImagespaceAA->Draw(This);
 							ImGuiDrawInfo();

@@ -2004,7 +2004,6 @@
     <ClInclude Include="Include\EditorAPI\G\GridCellArray.h">
       <Filter>EditorAPI\G</Filter>
     </ClInclude>
-    <ClInclude Include="Include\Patches\CKPE.Fallout4.UiaKnownObjectList.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc">
