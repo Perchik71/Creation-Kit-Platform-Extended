@@ -72,6 +72,27 @@ namespace CKPE
 					SafeWrite::Write(rva - 0xD, { 0xC0 });
 				}
 
+				//
+				// Add the names of the mesh and the .nif to "Geometry being converted is missing from the object palette"
+				//
+				// The mesh is in rsi, so it's passed to the function instead of the text of the message:
+				//
+				//   cmp rax, rsi									; -0x27
+				//   ...
+				//   lea r8, qword ptr ds:[<text>]					; -0x13, mov r8, rsi
+				//   mov edx, 0x5AD
+				//   lea rcx, qword ptr ds:[<source file>]
+				//   call <assert>									; call missingInPalette
+				//
+				const Relocation palette_assert(ID(404345), 0x143);
+				if (palette_assert.BranchTargetTo(ID(606662)) &&
+					(*reinterpret_cast<const std::uint32_t*>(palette_assert.Address() - 0x27) == 0x75C63B48))
+				{
+					SafeWrite::WriteNop(palette_assert.Address() - 0x13, 7);
+					SafeWrite::Write(palette_assert.Address() - 0x13, { 0x4C, 0x8B, 0xC6 });
+					palette_assert.WriteCall(&missingInPalette);
+				}
+
 				// Skip "Queued ref '%s' (%08X) of type %s"
 				Relocation(ID(229599), 0x66).Write({ 0x90, 0xE9 });
 				// Skip "%s took %.2f ms to PostProcess.  This may cause a hitch in segment '%s'."
@@ -115,6 +136,21 @@ namespace CKPE
 							"Ref UNKNOWN light radius %.2f is less than minimum of 20.", va_arg(ap, float));
 				}
 				va_end(ap);
+			}
+
+			void MiscMessages::missingInPalette(const char* file, int line, std::int64_t geometry) noexcept(true)
+			{
+				// The editor has already renamed the root node to "BASE <path to the .nif>".
+				auto root = geometry;
+				while (auto parent = *(std::int64_t*)(root + 0x30))
+					root = parent;
+
+				auto meshName = *(const char**)(geometry + 0x10);
+				auto rootName = *(const char**)(root + 0x10);
+
+				Console::LogAssert(file, line,
+					"Geometry being converted is missing from the object palette: mesh \"%s\" in \"%s\"",
+					meshName ? meshName : "<no name>", rootName ? rootName : "<no name>");
 			}
 
 			void* MiscMessages::getParentForm(void* form) noexcept(true)
