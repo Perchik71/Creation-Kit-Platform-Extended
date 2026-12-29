@@ -6,6 +6,7 @@
 #include <libdeflate.h>
 #include <intrin.h>
 #include <CKPE.HardwareInfo.h>
+#include <CKPE.Timer.h>
 #include <CKPE.Asserts.h>
 #include <CKPE.Application.h>
 #include <CKPE.Common.Interface.h>
@@ -317,6 +318,59 @@ namespace CKPE
 				return 0xFFFFFFFF;
 			}
 
+			inline static void (*IOManager_PostProcess)(void*);
+			inline static void (*UpdateScene)(void*);
+			inline static bool (*IsHavokSimRunning)(void);
+			inline static void* (*GetLoadingQueue)(void);
+			inline static bool (*HasLoadingObjects)(void*);
+			thread_local static bool SkipSceneUpdate = false;
+			static std::uint64_t LastFinishedObject = 0;
+
+			// Finishes the objects that have been loaded in the background, once per frame
+			static void IOManager_PostProcessFrame(void* IOManager) noexcept(true)
+			{
+				// The longest time (in seconds) for a frame, the editor itself stops after 2 ms or one object
+				constexpr static double timeLimit = 0.008;
+				// How often to check for new objects
+				constexpr static double timeStep = 0.00025;
+
+				// The frame doesn't update the scene itself while the Havok simulation is running
+				if (IsHavokSimRunning())
+				{
+					IOManager_PostProcess(IOManager);
+					return;
+				}
+
+				Timer timer;
+				timer.Start();
+
+				SkipSceneUpdate = true;
+				IOManager_PostProcess(IOManager);
+
+				// The background thread has to wait for the renderer while a frame is being drawn (incl. VSync),
+				// so give it some time here, but only as long as new objects are coming.
+				while ((timer.Get() < timeLimit) && ((GetTickCount64() - LastFinishedObject) < 1000) &&
+					HasLoadingObjects(GetLoadingQueue()))
+				{
+					const double nextCheck = timer.Get() + timeStep;
+					while (timer.Get() < nextCheck)
+						SwitchToThread();
+
+					IOManager_PostProcess(IOManager);
+				}
+
+				SkipSceneUpdate = false;
+			}
+
+			// Updates the whole scene after each finished object
+			static void UpdateSceneAfterObject(void* RenderWindow) noexcept(true)
+			{
+				LastFinishedObject = GetTickCount64();
+
+				if (!SkipSceneUpdate)
+					UpdateScene(RenderWindow);
+			}
+
 			LoadOptimization::LoadOptimization() : Common::Patch()
 			{
 				SetName("Load Optimization");
@@ -369,6 +423,7 @@ namespace CKPE
 				// Cell loading optimizations:
 				//
 				// - Shorten the pause between the checks while the editor waits for the objects of a cell (IOManager)
+				// - Update the scene once per frame instead of after each object that has been loaded in the background
 				//
 
 				// Utilize SSE4.1 instructions if available
@@ -397,6 +452,25 @@ namespace CKPE
 				// Verified on 1.7.99 only.
 				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
 					Relocation(ID(929770), 0x302).Write({ 0x01 });
+
+				// With "Allow Render Window Background Loading" the editor updates the whole scene after each finished
+				// object. In a big scene there is only enough time for one object per frame. The frame does the same
+				// update before drawing anyway, and the editor skips it itself while it waits for all the objects.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+				{
+					const Relocation frame_postprocess(ID(290283), 0x22F);
+					const Relocation object_update(ID(551058), 0x244);
+
+					if (frame_postprocess.BranchTargetTo(ID(959457)) && object_update.BranchTargetTo(ID(597190)))
+					{
+						IsHavokSimRunning = (bool(*)())ID(488013).Address();
+						GetLoadingQueue = (void*(*)())ID(68181).Address();
+						HasLoadingObjects = (bool(*)(void*))ID(392622).Address();
+						*(std::uintptr_t*)&UpdateScene = object_update.WriteCall(&UpdateSceneAfterObject);
+						*(std::uintptr_t*)&IOManager_PostProcess = frame_postprocess.WriteCall(&IOManager_PostProcessFrame);
+					}
+				}
 
 				return true;
 			}
