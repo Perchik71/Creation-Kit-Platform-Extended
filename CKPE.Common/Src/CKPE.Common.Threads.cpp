@@ -146,6 +146,37 @@ namespace CKPE
 				else
 					_MESSAGE("Set high priority has been set for main thread"sv);
 
+				// Disable Windows 11 Efficiency mode (EcoQoS / power throttling) for this process.
+				// Task Manager or other tools may enable it, which severely hurts CK performance.
+				{
+					using SetProcessInformation_t = BOOL(WINAPI*)(HANDLE, int /*PROCESS_INFORMATION_CLASS*/, LPVOID, DWORD);
+					auto procSetProcessInformation = (SetProcessInformation_t)GetProcAddress((HMODULE)sbase_kernel32, "SetProcessInformation");
+					if (procSetProcessInformation)
+					{
+						struct PROCESS_POWER_THROTTLING_STATE_LOCAL {
+							ULONG Version;
+							ULONG ControlMask;
+							ULONG StateMask;
+						} state{};
+
+						constexpr int kProcessPowerThrottling = 4; // ProcessPowerThrottling
+						constexpr ULONG kPowerThrottlingExecutionSpeed = 0x1; // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+
+						state.Version = 1;
+						state.ControlMask = kPowerThrottlingExecutionSpeed;
+						state.StateMask = 0; // disable
+
+						if (procSetProcessInformation(hCurrentProcess, kProcessPowerThrottling, &state, sizeof(state)))
+							_MESSAGE("Disabled process power throttling (EcoQoS/Efficiency mode)"sv);
+						else
+						{
+							auto ErrorLast = GetLastError();
+							_ERROR_EX("SetProcessInformation(PowerThrottling) failed (0x{:X}): {}"sv,
+								ErrorLast, ErrorHandler::GetSystemMessageUTF8(ErrorLast));
+						}
+					}
+				}
+
 				DWORD_PTR ProcessMask, SystemMask;
 				if (!GetProcessAffinityMask(hCurrentProcess, &ProcessMask, &SystemMask))
 				{
