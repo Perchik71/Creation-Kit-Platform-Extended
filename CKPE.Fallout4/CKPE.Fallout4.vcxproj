@@ -188,6 +188,7 @@
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixAnimSpeedOrder.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixDeleteTintToRace.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixBehaviorGraphAnimation.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Fallout4.Patch.FixLayerRefCount.cpp" />
@@ -327,6 +328,7 @@
     <ClInclude Include="Include\EditorAPI\D\DialogExtraLocalBaseObjectExtraCopy.h" />
     <ClInclude Include="Include\EditorAPI\D\DialogExtraLocalBaseObjectCopy.h" />
     <ClInclude Include="Include\EditorAPI\D\DialogExtraFormTypeContext.h" />
+    <ClInclude Include="Include\EditorAPI\C\CollectionAnimationSpeedContour.h" />
     <ClInclude Include="Include\EditorAPI\C\CompressedArchiveFile.h" />
     <ClInclude Include="Include\EditorAPI\B\BSShaderPropertyLightData.h" />
     <ClInclude Include="Include\EditorAPI\B\BSShaderManager.h" />
@@ -542,6 +544,7 @@
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashNoRootMat.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashSpellEaxDur.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixCrashUnnamedNode.h" />
+    <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixAnimSpeedOrder.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixDeleteTintToRace.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixBehaviorGraphAnimation.h" />
     <ClInclude Include="Include\Patches\CKPE.Fallout4.Patch.FixLayerRefCount.h" />

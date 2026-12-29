@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [FO4] Fixed the order of walk and blend entries in AnimationSpeedInfo files from `-GenerateAnimInfo`. Regenerate the files. (#306)
 - [FO4] Fixed the crash on an NPC with two of the same melee weapon (FaceGen export).
 - [SSE] Fixed AA when active gizmo mode.
 - [SSE] Fixed saves OFST patch, no applied due to the introduction of important patches inside the EditorAPI.
