@@ -366,6 +366,10 @@ namespace CKPE
 				// - Cache results from FindFirstFile when GetFileAttributesExA is called immediately after 
 				// (BSSystemDir__NextEntry, BSResource__LooseFileLocation__FileExists)
 				//
+				// Cell loading optimizations:
+				//
+				// - Shorten the pause between the checks while the editor waits for the objects of a cell (IOManager)
+				//
 
 				// Utilize SSE4.1 instructions if available
 				if (HardwareInfo::CPU::HasSupportSSE41())
@@ -387,6 +391,12 @@ namespace CKPE
 					Relocation(ID(555396)).WriteJump(&BSResource_LooseFileLocation_FileExists);
 				else
 					Relocation(ID(555396)).WriteJump(&BSResource_LooseFileLocation_FileExistsEx);
+
+				// While the editor waits for the objects of a cell, IOManager sleeps 50 ms between the checks, even if
+				// the objects are ready much earlier. 1 ms is enough, the editor itself uses it at the end of the wait.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+					Relocation(ID(929770), 0x302).Write({ 0x01 });
 
 				return true;
 			}
