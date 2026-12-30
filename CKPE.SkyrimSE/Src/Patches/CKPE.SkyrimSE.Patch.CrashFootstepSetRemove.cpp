@@ -23,6 +23,8 @@ namespace CKPE
 		{
 			uintptr_t pointer_sub19BD6E0 = 0;
 			uintptr_t pointer_sub19BE490 = 0;
+			uintptr_t pointer_CrashFootstepSetRemove_InitItem = 0;
+			uintptr_t pointer_CrashFootstepSetRemove_Erase = 0;
 
 			CrashFootstepSetRemove::CrashFootstepSetRemove() : Common::Patch()
 			{
@@ -80,7 +82,65 @@ namespace CKPE
 				SafeWrite::Write(off, { 0x48, 0x8B, 0x8C, 0x24, 0xF0, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x54, 0x24, 0x68 });
 				Detours::DetourCall((std::size_t)off + 0xD, (std::uintptr_t)&RemoveSelectedItemsFromArray);
 
+				// If a plugin has a footstep in a set that doesn't exist, the editor only prints a warning and
+				// leaves the FormID in the array, where a pointer should be. CTD as soon as the set is opened,
+				// saved or copied over another set. An empty FormID stays nullptr, CTD on save or copy.
+
+				const Relocation vtable(EditorAPI::Forms::BGSFootstepSet::VTABLE);
+				constexpr static std::uint32_t INIT_ITEM_INDEX = 28;
+
+				auto init_item = *(std::uintptr_t*)(vtable.Address() + (INIT_ITEM_INDEX * sizeof(std::uintptr_t)));
+				if (Detours::ResolveThunk(init_item) == ID(236265).Address())
+				{
+					pointer_CrashFootstepSetRemove_Erase = ID(567534).Address();
+					pointer_CrashFootstepSetRemove_InitItem = init_item;
+					vtable.WriteVFunc(INIT_ITEM_INDEX, &InitItem);
+				}
+
 				return true;
+			}
+
+			void CrashFootstepSetRemove::InitItem(void* Set) noexcept(true)
+			{
+				auto set = (EditorAPI::Forms::BGSFootstepSet*)Set;
+
+				// The FormIDs have already been replaced with pointers
+				if (set->IsLinked())
+					return;
+
+				std::vector<EditorAPI::Forms::BGSFootstep*> FormIDs[EditorAPI::Forms::BGSFootstepSet::COUNT];
+				for (std::uint32_t i = 0; i < EditorAPI::Forms::BGSFootstepSet::COUNT; i++)
+				{
+					auto Items = set->GetArrayItemByIndex(i);
+					FormIDs[i].assign(Items->begin(), Items->end());
+				}
+
+				fast_call<void>(pointer_CrashFootstepSetRemove_InitItem, Set);
+
+				// An element that hasn't been changed is a FormID that wasn't found, or an empty one.
+				// The array is always removed from end.
+
+				std::uint32_t removed = 0;
+				for (std::uint32_t i = 0; i < EditorAPI::Forms::BGSFootstepSet::COUNT; i++)
+				{
+					auto Items = set->GetArrayItemByIndex(i);
+					for (auto index = Items->size(); index > 0; index--)
+					{
+						if ((*Items)[index - 1] != FormIDs[i][index - 1])
+							continue;
+
+						fast_call<void>(pointer_CrashFootstepSetRemove_Erase, Items, index - 1, 1);
+						removed++;
+					}
+				}
+
+				if (removed)
+				{
+					auto editorID = set->EditorID;
+					Console::LogWarning(Console::MASTERFILE,
+						"Removed missing footsteps from FootstepSet '%s' (%08X): %u.",
+						editorID ? editorID : "", set->FormID, removed);
+				}
 			}
 
 			void CrashFootstepSetRemove::RemoveSelectedItemsFromArray(void* Sets, void** hWindowList) noexcept(true)

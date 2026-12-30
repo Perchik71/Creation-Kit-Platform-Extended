@@ -28,6 +28,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.ChooseSoundFile.h>
 #include <Patches/CKPE.SkyrimSE.Patch.Console.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashAfterMultipleMastersWarning.h>
+#include <Patches/CKPE.SkyrimSE.Patch.CrashDrawWhileLoading.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashDump.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashDuplicateWorldspace.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashFlowChartX.h>
@@ -165,6 +166,7 @@ namespace CKPE
 			mgr->Register(new Patch::ChooseSoundFile);
 			mgr->Register(new Patch::Console);
 			mgr->Register(new Patch::CrashAfterMultipleMastersWarning);
+			mgr->Register(new Patch::CrashDrawWhileLoading);
 			mgr->Register(new Patch::CrashDump);
 			mgr->Register(new Patch::CrashDuplicateWorldspace);
 			mgr->Register(new Patch::CrashFlowChartX);

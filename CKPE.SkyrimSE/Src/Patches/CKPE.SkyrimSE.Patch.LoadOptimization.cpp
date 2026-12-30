@@ -5,12 +5,17 @@
 #include <windows.h>
 #include <libdeflate.h>
 #include <intrin.h>
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <CKPE.HardwareInfo.h>
+#include <CKPE.Timer.h>
 #include <CKPE.Asserts.h>
 #include <CKPE.Application.h>
 #include <CKPE.Common.Interface.h>
 #include <CKPE.SkyrimSE.VersionLists.h>
 #include <EditorAPI/B/BSTArray.h>
+#include <EditorAPI/T/TESObjectLAND.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ProgressWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.LoadOptimization.h>
 
@@ -317,6 +322,486 @@ namespace CKPE
 				return 0xFFFFFFFF;
 			}
 
+			inline static void (*IOManager_PostProcess)(void*);
+			inline static void (*UpdateScene)(void*);
+			inline static bool (*IsHavokSimPaused)(void);
+			inline static void* (*GetLoadingQueue)(void);
+			inline static bool (*HasLoadingObjects)(void*);
+			thread_local static bool SkipSceneUpdate = false;
+			thread_local static void* SkippedSceneUpdate = nullptr;
+			static std::uint64_t LastFinishedObject = 0;
+			inline static void* (*GetLandQuad)(void*, std::uint32_t);
+			inline static void (*UpdateLandNormals)(void*);
+			thread_local static bool LandNormalsUpdated = false;
+
+			// The largest grid of loaded cells (uGridsToLoad) for which the ground of the old cells is kept
+			constexpr static std::int32_t MaxGridSize = 32;
+
+			inline static std::int32_t (*GetGridSize)(void*);
+			inline static bool (*IsGridCellLoaded)(void*, std::int32_t, std::int32_t);
+			inline static void (*LoadGridCells)(void*);
+			inline static void (*LoadGridCell)(void*, std::int32_t, std::int32_t, std::int32_t, std::int32_t);
+			thread_local static bool KeepGround[MaxGridSize][MaxGridSize];
+			thread_local static bool KeepOldGround = false;
+			thread_local static bool SkipLandMesh = false;
+
+			// The random numbers of the editor
+			struct GrassRandom
+			{
+				std::uint32_t Unk00;
+				std::uint32_t State[624];
+				std::uint32_t Index;
+				bool HasSeed;
+			};
+
+			// A type of grass that grows at a point of the ground
+			struct GrassType
+			{
+				char pad00[0xC];
+				float PositionRange;
+				float HeightRange;
+				float ColorRange;
+				char pad18[0xA];
+				bool FitToSlope;
+			};
+
+			struct GrassPoint
+			{
+				std::int32_t CellX;
+				std::int32_t CellY;
+				char pad08[0x8];
+				EditorAPI::Forms::TESObjectLAND* Land;
+				float* Position;
+				GrassType* Type;
+				float* Coverage; // 3x3
+				float Density;
+				float WaterDistance;
+				std::uint32_t WaterType;
+				float WaterHeight;
+				std::uint32_t MinSlope;
+				std::uint32_t MaxSlope;
+			};
+			static_assert(sizeof(GrassPoint) == 0x48);
+
+			inline static GrassRandom* (*GetGrassRandom)(void);
+			inline static std::uint32_t (*NextGrassRandom)(GrassRandom*, std::uint32_t);
+			inline static std::uint32_t (*GetMinGrassSize)(void*);
+			inline static float (*GetCosine)(float);
+			inline static std::uint16_t (*FloatToHalf)(float);
+			inline static float (*HalfToFloat)(std::uint16_t);
+			inline static bool (*GetGroundHeight)(void*, float*, float*);
+			inline static bool (*GetGroundNormal)(void*, float*, float*, float*);
+			inline static bool (*GetGroundColor)(void*, float*, float*);
+			static void* pMinGrassSize = nullptr;
+			static void** pTES = nullptr;
+
+			// Finishes the objects that have been loaded in the background, once per frame
+			static void IOManager_PostProcessFrame(void* IOManager) noexcept(true)
+			{
+				// The longest time (in seconds) for a frame, the editor itself stops after 2 ms or one object
+				constexpr static double timeLimit = 0.008;
+				// How often to check for new objects
+				constexpr static double timeStep = 0.00025;
+
+				Timer timer;
+				timer.Start();
+
+				SkipSceneUpdate = true;
+				SkippedSceneUpdate = nullptr;
+				IOManager_PostProcess(IOManager);
+
+				// The background thread has to wait for the renderer while a frame is being drawn (incl. VSync),
+				// so give it some time here, but only as long as new objects are coming.
+				while ((timer.Get() < timeLimit) && ((GetTickCount64() - LastFinishedObject) < 1000) &&
+					HasLoadingObjects(GetLoadingQueue()))
+				{
+					const double nextCheck = timer.Get() + timeStep;
+					while (timer.Get() < nextCheck)
+						SwitchToThread();
+
+					IOManager_PostProcess(IOManager);
+				}
+
+				SkipSceneUpdate = false;
+
+				// One update for all the objects, the frame does it itself only while the Havok simulation is running
+				if (SkippedSceneUpdate && IsHavokSimPaused())
+					UpdateScene(SkippedSceneUpdate);
+			}
+
+			// Updates the whole scene after each finished object
+			static void UpdateSceneAfterObject(void* RenderWindow) noexcept(true)
+			{
+				LastFinishedObject = GetTickCount64();
+
+				if (SkipSceneUpdate)
+					SkippedSceneUpdate = RenderWindow;
+				else
+					UpdateScene(RenderWindow);
+			}
+
+			// The ground mesh of a cell is built in four parts, starting with part 0
+			static void* GetLandQuadForMesh(void* Land, std::uint32_t Quad) noexcept(true)
+			{
+				// The editor goes on with the next part if there is none
+				if (SkipLandMesh)
+				{
+					if (Quad == 3)
+						SkipLandMesh = false;
+
+					return nullptr;
+				}
+
+				if (!Quad)
+					LandNormalsUpdated = false;
+
+				return GetLandQuad(Land, Quad);
+			}
+
+			// Calculates the normals of the whole cell, not only of the current part
+			static void UpdateLandNormalsForMesh(void* Land) noexcept(true)
+			{
+				if (LandNormalsUpdated)
+					return;
+
+				UpdateLandNormals(Land);
+				LandNormalsUpdated = true;
+			}
+
+			// Loads the new cells after the camera has crossed a cell border
+			static void LoadGridCellsAtBorder(void* TES) noexcept(true)
+			{
+				void* Grid = *(void**)((std::uintptr_t)TES + 0x70);
+				const std::int32_t Size = GetGridSize(Grid);
+
+				if (Size <= MaxGridSize)
+				{
+					for (std::int32_t X = 0; X < Size; X++)
+						for (std::int32_t Y = 0; Y < Size; Y++)
+							KeepGround[X][Y] = true;
+
+					for (std::int32_t X = 0; X < Size; X++)
+						for (std::int32_t Y = 0; Y < Size; Y++)
+						{
+							if (IsGridCellLoaded(Grid, X, Y))
+								continue;
+
+							// Without a new cell, everything is built again as before
+							KeepOldGround = true;
+
+							// The cells next to a new cell need it too, the new cell may not have existed before
+							for (std::int32_t NearX = X - 1; NearX <= X + 1; NearX++)
+								for (std::int32_t NearY = Y - 1; NearY <= Y + 1; NearY++)
+									if ((NearX >= 0) && (NearX < Size) && (NearY >= 0) && (NearY < Size))
+										KeepGround[NearX][NearY] = false;
+						}
+				}
+
+				LoadGridCells(TES);
+
+				KeepOldGround = false;
+				SkipLandMesh = false;
+			}
+
+			// Loads a cell if it's new, the editor builds its ground right after that
+			static void LoadGridCellAtBorder(void* TES, std::int32_t X, std::int32_t Y, std::int32_t CellX,
+				std::int32_t CellY) noexcept(true)
+			{
+				SkipLandMesh = false;
+				LoadGridCell(TES, X, Y, CellX, CellY);
+				SkipLandMesh = KeepOldGround && KeepGround[X][Y];
+			}
+
+			// The project uses fast floating-point math, but the grass has to be exactly the same as in the editor
+#pragma float_control(precise, on, push)
+
+			// The next random number of the editor, only the refill is left to the editor itself
+			static std::uint32_t GetRandomNumber(GrassRandom* Random) noexcept(true)
+			{
+				if (!Random->HasSeed || !Random->Index)
+					return NextGrassRandom(Random, 0xFFFFFFFF);
+
+				std::uint32_t Value = Random->State[Random->Index];
+				Random->Index = (Random->Index + 1) % 624;
+
+				Value ^= Value >> 11;
+				Value ^= (Value << 7) & 0x9D2C5680;
+				Value ^= (Value << 15) & 0xEFC60000;
+				return Value ^ (Value >> 18);
+			}
+
+			// From -1 to 1
+			static float GetRandomFloat(GrassRandom* Random) noexcept(true)
+			{
+				return ((float)(std::int64_t)GetRandomNumber(Random) * 4.656612873077393e-10f) - 1.0f;
+			}
+
+			// The part of the ground (with sides of Size units) in which the position is, a border belongs to the previous one
+			static std::int32_t GetLandPart(float Position, std::int32_t Size) noexcept(true)
+			{
+				const std::int32_t Part = (std::int32_t)(Position / (float)Size);
+				const std::int32_t Whole = (std::int32_t)Position;
+				return (Whole && !(Whole % Size)) ? (Part - 1) : Part;
+			}
+
+			static void NormalizeVector(float* Vector) noexcept(true)
+			{
+				const float Length = std::sqrt((Vector[0] * Vector[0] + Vector[1] * Vector[1]) + Vector[2] * Vector[2]);
+				const float Scale = (Length > 1e-6f) ? (1.0f / Length) : 0.0f;
+
+				Vector[0] *= Scale;
+				Vector[1] *= Scale;
+				Vector[2] *= Scale;
+			}
+
+			// The height, the normal and the color of the ground, false if the position isn't in this cell
+			static bool GetLandPoint(const EditorAPI::Forms::TESObjectLAND* Land, const float* Position, float& Height,
+				float* Normal, float* Color) noexcept(true)
+			{
+				const auto Data = Land->GetLandData();
+				if (!Data)
+					return false;
+
+				const float CellX = (float)(*(std::int32_t*)((std::uintptr_t)Data + 0x48E8)) * 4096.0f;
+				const float CellY = (float)(*(std::int32_t*)((std::uintptr_t)Data + 0x48EC)) * 4096.0f;
+				const float BaseHeight = *(float*)((std::uintptr_t)Data + 0x48F0);
+
+				if ((CellX > Position[0]) || ((CellX + 4096.0f) < Position[0]) ||
+					(CellY > Position[1]) || ((CellY + 4096.0f) < Position[1]))
+					return false;
+
+				// A cell has 2x2 parts, and a part has 16x16 squares with sides of 128 units
+				const std::int32_t PartX = GetLandPart(Position[0] - CellX, 2048);
+				const std::int32_t PartY = GetLandPart(Position[1] - CellY, 2048);
+				const float PartPosX = Position[0] - (CellX + (float)(PartX * 2048));
+				const float PartPosY = Position[1] - (CellY + (float)(PartY * 2048));
+				const std::int32_t SquareX = GetLandPart(PartPosX, 128);
+				const std::int32_t SquareY = GetLandPart(PartPosY, 128);
+				const float X = Position[0] - ((CellX + (float)(PartX * 2048)) + (float)(SquareX * 128));
+				const float Y = Position[1] - ((CellY + (float)(PartY * 2048)) + (float)(SquareY * 128));
+
+				// A square has two triangles, the direction of the diagonal changes from one square to the next
+				const std::int32_t First = (PartX + 2 * PartY) * 289;
+				const std::int32_t Corner = SquareY * 17 + SquareX;
+				const bool Diagonal = ((SquareX + SquareY) & 1) != 0;
+				const bool Upper = Diagonal ? ((X + Y) > 128.0f) : (Y >= X);
+				std::int32_t Vertices[3];
+
+				if (Diagonal)
+				{
+					Vertices[0] = Upper ? (Corner + 18) : Corner;
+					Vertices[1] = Corner + 1;
+					Vertices[2] = Corner + 17;
+				}
+				else
+				{
+					Vertices[0] = Upper ? (Corner + 17) : (Corner + 1);
+					Vertices[1] = Corner;
+					Vertices[2] = Corner + 18;
+				}
+
+				const float A = Data->Heights[First + Vertices[0]] + BaseHeight;
+				const float B = Data->Heights[First + Vertices[1]] + BaseHeight;
+				const float C = Data->Heights[First + Vertices[2]] + BaseHeight;
+
+				if (!Diagonal)
+					Height = (B + ((A - B) / 128.0f) * (Upper ? Y : X)) + ((C - A) / 128.0f) * (Upper ? X : Y);
+				else if (Upper)
+					Height = A - (((A - C) / 128.0f) * (128.0f - X) + ((A - B) / 128.0f) * (128.0f - Y));
+				else
+					Height = (A + ((B - A) / 128.0f) * X) + ((C - A) / 128.0f) * Y;
+
+				// The normal and the color are those of the nearest vertex
+				std::int32_t Nearest = Vertices[0];
+
+				if (!((std::int32_t)Position[0] % 128) && !((std::int32_t)Position[1] % 128))
+					Nearest = ((std::int32_t)PartPosY / 128) * 17 + ((std::int32_t)PartPosX / 128);
+				else
+				{
+					const float CenterX = Position[0] - (CellX + 2048.0f);
+					const float CenterY = Position[1] - (CellY + 2048.0f);
+					float NearestDistance = FLT_MAX;
+
+					for (const std::int32_t Vertex : Vertices)
+					{
+						const float DistanceX = (float)(PartX * 2048 - 2048 + (Vertex % 17) * 128) - CenterX;
+						const float DistanceY = (float)(PartY * 2048 - 2048 + (Vertex / 17) * 128) - CenterY;
+						const float Distance = DistanceX * DistanceX + DistanceY * DistanceY;
+
+						if (Distance < NearestDistance)
+						{
+							NearestDistance = Distance;
+							Nearest = Vertex;
+						}
+					}
+				}
+
+				const auto& VertexNormal = Data->VertexNormals[First + Nearest];
+				Normal[0] = (float)(std::int8_t)VertexNormal.x / 127.0f;
+				Normal[1] = (float)(std::int8_t)VertexNormal.y / 127.0f;
+				Normal[2] = (float)(std::int8_t)VertexNormal.z / 127.0f;
+				NormalizeVector(Normal);
+
+				const auto& VertexColor = Data->Colors[First + Nearest];
+				Color[0] = (float)VertexColor.r / 255.0f;
+				Color[1] = (float)VertexColor.g / 255.0f;
+				Color[2] = (float)VertexColor.b / 255.0f;
+
+				return true;
+			}
+
+			// Whether the grass may grow at this height, depending on the water of the cell
+			static bool CheckGrassWater(const GrassPoint* Point, float Height) noexcept(true)
+			{
+				const float Water = Point->WaterHeight;
+				const float Distance = Point->WaterDistance;
+
+				switch (Point->WaterType)
+				{
+				case 0: return Height >= (Water - Distance);
+				case 1: return (Height >= Water) && (Height <= (Water + Distance));
+				case 2: return Height <= (Water - Distance);
+				case 3: return (Height <= Water) && (Height >= (Water - Distance));
+				case 4: return (Height >= (Water + Distance)) || (Height <= (Water - Distance));
+				case 5: return (Height <= (Water + Distance)) && (Height >= (Water - Distance));
+				default: return true;
+				}
+			}
+
+			// Places the grass of one type around a point of the ground and returns the number of blades
+			static std::uint32_t PlaceGrass(void* GrassManager, const GrassPoint* Point) noexcept(true)
+			{
+				const GrassType* Type = Point->Type;
+				const float Size = (float)(*(std::uint32_t*)((std::uintptr_t)GrassManager + 0x80)) * 2.0f;
+				const std::uint32_t Count = (std::min)((std::uint32_t)(std::int64_t)(Size / Type->PositionRange),
+					(std::uint32_t)(std::int64_t)(Size / (float)(std::int32_t)GetMinGrassSize(pMinGrassSize)));
+				const float Scale = 1.0f / (float)Count;
+				const float Step = (Size / (float)Count) / 2.0f;
+				const float MaxNormal = GetCosine((float)Point->MinSlope * 0.01745329238474369f);
+				const float MinNormal = GetCosine((float)Point->MaxSlope * 0.01745329238474369f);
+				// The positions are relative to a block of 12x12 cells
+				const float BlockX = (float)((Point->CellX / 12) * 12) * 4096.0f;
+				const float BlockY = (float)((Point->CellY / 12) * 12) * 4096.0f;
+
+				auto Random = GetGrassRandom();
+				auto Out = *(std::uint16_t**)((std::uintptr_t)GrassManager + 0x88);
+				std::uint32_t Total = 0;
+
+				for (std::uint32_t IndexX = 0; IndexX < Count; IndexX++)
+				{
+					const float OffsetX = (float)IndexX + 0.5f;
+					const float CoverageX = (OffsetX * 2.0f) * Scale;
+					const std::int32_t Column = (std::int32_t)CoverageX;
+					const float PartX = CoverageX - (float)Column;
+
+					for (std::uint32_t IndexY = 0; IndexY < Count; IndexY++)
+					{
+						const float OffsetY = (float)IndexY + 0.5f;
+						const float CoverageY = (OffsetY * 2.0f) * Scale;
+						const std::int32_t Row = (std::int32_t)CoverageY;
+						const float PartY = CoverageY - (float)Row;
+
+						const float* Coverage = &Point->Coverage[Row * 3 + Column];
+						const float Chance = (Coverage[0] * (1.0f - PartX) + Coverage[1] * PartX) * (1.0f - PartY) +
+							(Coverage[3] * (1.0f - PartX) + Coverage[4] * PartX) * PartY;
+						const std::int32_t Limit = (std::int32_t)((Chance * 32768.0f) * Point->Density);
+
+						if (!Limit || ((std::int32_t)(GetRandomNumber(Random) & 0x7FFF) >= Limit))
+							continue;
+
+						float X = Point->Position[0] + (OffsetX * Step) * 2.0f;
+						float Y = Point->Position[1] + (OffsetY * Step) * 2.0f;
+						X += GetRandomFloat(Random) * Step;
+						Y += GetRandomFloat(Random) * Step;
+
+						const std::uint16_t HalfX = FloatToHalf(X - BlockX);
+						const std::uint16_t HalfY = FloatToHalf(Y - BlockY);
+
+						float Position[3] = { HalfToFloat(HalfX) + BlockX, HalfToFloat(HalfY) + BlockY, 0.0f };
+						float Height = 0.0f, Normal[3] = {}, Color[4] = {};
+
+						if (!GetLandPoint(Point->Land, Position, Height, Normal, Color))
+						{
+							// In another cell
+							if (!GetGroundHeight(*pTES, Position, &Height))
+								continue;
+
+							float VertexNormal[3] = {};
+							GetGroundNormal(*pTES, Position, VertexNormal, Normal);
+							GetGroundColor(*pTES, Position, Color);
+						}
+
+						if (!CheckGrassWater(Point, Height) || (Normal[2] < MinNormal) || (Normal[2] > MaxNormal))
+							continue;
+
+						float Brightness = (Color[0] * 0.31f + Color[1] * 0.37f) + Color[2] * 0.32f;
+						Brightness *= (1.0f - Type->ColorRange) + (GetRandomFloat(Random) * 0.5f) * (Type->ColorRange / 2.0f);
+						if (Brightness >= 1.0f)
+							Brightness = 0.99f;
+						else if (Brightness < 0.0f)
+							Brightness = 0.0f;
+
+						// A random rotation around the vertical axis
+						const float Cos = GetRandomFloat(Random);
+						const float Sin = std::sqrt(1.0f - Cos * Cos);
+						float Rotation[3][3] = { { Cos, -Sin, 0.0f }, { Sin, Cos, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+
+						if (Type->FitToSlope)
+						{
+							const float AbsX = std::fabs(Normal[0]), AbsY = std::fabs(Normal[1]), AbsZ = std::fabs(Normal[2]);
+							float Side[3];
+
+							if ((AbsX <= AbsY) && (AbsX <= AbsZ))
+								Side[0] = 0.0f, Side[1] = -Normal[2], Side[2] = Normal[1];
+							else if ((AbsY <= AbsX) && (AbsY <= AbsZ))
+								Side[0] = -Normal[2], Side[1] = 0.0f, Side[2] = Normal[0];
+							else
+								Side[0] = -Normal[1], Side[1] = Normal[0], Side[2] = 0.0f;
+
+							NormalizeVector(Side);
+
+							const float Front[3] =
+							{
+								Side[1] * Normal[2] - Side[2] * Normal[1],
+								Side[2] * Normal[0] - Side[0] * Normal[2],
+								Side[0] * Normal[1] - Side[1] * Normal[0]
+							};
+
+							for (std::uint32_t i = 0; i < 3; i++)
+							{
+								Rotation[i][0] = (Front[i] * Cos + Side[i] * Sin) + Normal[i] * 0.0f;
+								Rotation[i][1] = (Front[i] * -Sin + Side[i] * Cos) + Normal[i] * 0.0f;
+								Rotation[i][2] = (Front[i] * 0.0f + Side[i] * 0.0f) + Normal[i];
+							}
+						}
+
+						Out[0] = HalfX;
+						Out[1] = HalfY;
+						Out[2] = FloatToHalf(Height);
+						Out[3] = FloatToHalf(Brightness);
+						Out[4] = FloatToHalf(Rotation[0][0]);
+						Out[5] = FloatToHalf(Rotation[0][1]);
+						Out[6] = FloatToHalf(Rotation[0][2]);
+						Out[7] = FloatToHalf(Rotation[2][1]);
+						Out[8] = FloatToHalf(Rotation[1][0]);
+						Out[9] = FloatToHalf(Rotation[1][1]);
+						Out[10] = FloatToHalf(Rotation[1][2]);
+						Out[11] = FloatToHalf(Rotation[2][2]);
+						Out[12] = FloatToHalf(Rotation[2][0]);
+						Out[13] = FloatToHalf(GetRandomFloat(Random) * Type->HeightRange);
+						Out[14] = 0;
+						Out[15] = 0;
+
+						Out += 16;
+						Total++;
+					}
+				}
+
+				return Total;
+			}
+
+#pragma float_control(pop)
+
 			LoadOptimization::LoadOptimization() : Common::Patch()
 			{
 				SetName("Load Optimization");
@@ -366,6 +851,14 @@ namespace CKPE
 				// - Cache results from FindFirstFile when GetFileAttributesExA is called immediately after 
 				// (BSSystemDir__NextEntry, BSResource__LooseFileLocation__FileExists)
 				//
+				// Cell loading optimizations:
+				//
+				// - Shorten the pause between the checks while the editor waits for the objects of a cell (IOManager)
+				// - Update the scene once per frame instead of after each object that has been loaded in the background
+				// - Calculate the ground normals of a cell once instead of four times
+				// - Build only the ground of the new cells and the ones next to them when the camera crosses a cell border
+				// - Fix an unoptimized function bottleneck (PlaceGrass)
+				//
 
 				// Utilize SSE4.1 instructions if available
 				if (HardwareInfo::CPU::HasSupportSSE41())
@@ -387,6 +880,84 @@ namespace CKPE
 					Relocation(ID(555396)).WriteJump(&BSResource_LooseFileLocation_FileExists);
 				else
 					Relocation(ID(555396)).WriteJump(&BSResource_LooseFileLocation_FileExistsEx);
+
+				// While the editor waits for the objects of a cell, IOManager sleeps 50 ms between the checks, even if
+				// the objects are ready much earlier. 1 ms is enough, the editor itself uses it at the end of the wait.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+					Relocation(ID(929770), 0x302).Write({ 0x01 });
+
+				// With "Allow Render Window Background Loading" the editor updates the whole scene after each finished
+				// object. In a big scene there is only enough time for one object per frame. One update per frame is
+				// enough, and the editor skips it itself while it waits for all the objects.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+				{
+					const Relocation frame_postprocess(ID(290283), 0x22F);
+					const Relocation object_update(ID(551058), 0x244);
+
+					if (frame_postprocess.BranchTargetTo(ID(959457)) && object_update.BranchTargetTo(ID(597190)))
+					{
+						IsHavokSimPaused = (bool(*)())ID(488013).Address();
+						GetLoadingQueue = (void*(*)())ID(68181).Address();
+						HasLoadingObjects = (bool(*)(void*))ID(392622).Address();
+						*(std::uintptr_t*)&UpdateScene = object_update.WriteCall(&UpdateSceneAfterObject);
+						*(std::uintptr_t*)&IOManager_PostProcess = frame_postprocess.WriteCall(&IOManager_PostProcessFrame);
+					}
+				}
+
+				// The editor builds the ground of all the loaded cells again when the camera crosses a cell border.
+				// For each of the four parts of a cell, it calculates the normals of the whole cell and of the cells
+				// around it. The result is always the same, so once per cell is enough.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+				{
+					const Relocation land_quad(ID(352788), 0xC4);
+					const Relocation land_normals(ID(352788), 0x200);
+
+					if (land_quad.BranchTargetTo(ID(51199)) && land_normals.BranchTargetTo(ID(338306)))
+					{
+						*(std::uintptr_t*)&GetLandQuad = land_quad.WriteCall(&GetLandQuadForMesh);
+						*(std::uintptr_t*)&UpdateLandNormals = land_normals.WriteCall(&UpdateLandNormalsForMesh);
+
+						// The ground of a cell that is already loaded doesn't change at a cell border. For the normals at
+						// its edges, the editor reads the cells around it from the plugin if they aren't loaded.
+						const Relocation grid_cells(ID(318232), 0x6A3);
+						const Relocation grid_cell(ID(162508), 0x154);
+
+						if (grid_cells.BranchTargetTo(ID(162508)) && grid_cell.BranchTargetTo(ID(229566)))
+						{
+							GetGridSize = (std::int32_t(*)(void*))ID(63926).Address();
+							IsGridCellLoaded = (bool(*)(void*, std::int32_t, std::int32_t))ID(322429).Address();
+							*(std::uintptr_t*)&LoadGridCell = grid_cell.WriteCall(&LoadGridCellAtBorder);
+							*(std::uintptr_t*)&LoadGridCells = grid_cells.WriteCall(&LoadGridCellsAtBorder);
+						}
+					}
+				}
+
+				// The editor places the grass of a new cell blade by blade, with dozens of small functions that aren't
+				// optimized. The replacement gives the same grass, down to the last bit.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+				{
+					const Relocation place_grass(ID(495591), 0x784);
+
+					if (place_grass.BranchTargetTo(ID(405063)))
+					{
+						GetGrassRandom = (GrassRandom*(*)())ID(381593).Address();
+						NextGrassRandom = (std::uint32_t(*)(GrassRandom*, std::uint32_t))ID(1015085).Address();
+						GetMinGrassSize = (std::uint32_t(*)(void*))ID(91350).Address();
+						GetCosine = (float(*)(float))ID(287959).Address();
+						FloatToHalf = (std::uint16_t(*)(float))ID(1017594).Address();
+						HalfToFloat = (float(*)(std::uint16_t))ID(1001105).Address();
+						GetGroundHeight = (bool(*)(void*, float*, float*))ID(295590).Address();
+						GetGroundNormal = (bool(*)(void*, float*, float*, float*))ID(293029).Address();
+						GetGroundColor = (bool(*)(void*, float*, float*))ID(295593).Address();
+						pMinGrassSize = (void*)ID(203481).Address();
+						pTES = (void**)ID(43514).Address();
+						place_grass.WriteCall(&PlaceGrass);
+					}
+				}
 
 				return true;
 			}
