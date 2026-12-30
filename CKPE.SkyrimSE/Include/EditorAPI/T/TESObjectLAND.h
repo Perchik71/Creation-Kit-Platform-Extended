@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -95,7 +95,14 @@ namespace CKPE
 						char pad48B0[0x8];
 						std::array<TextureList*, PART_COUNT> LandTextureListPart;
 						class hkpMoppCode* _MoppCode;
-						char pad48E0[0x20];
+						char pad48E0[0x8];
+						struct GridCell
+						{
+							std::int32_t x;
+							std::int32_t y;
+						} gridCell;
+						float baseHeight;
+						char pad48F4[0x8];
 
 						// Normalizing normals
 						inline static void HKNormalize(NiAPI::NiPoint3* Normals, std::int32_t Size, 

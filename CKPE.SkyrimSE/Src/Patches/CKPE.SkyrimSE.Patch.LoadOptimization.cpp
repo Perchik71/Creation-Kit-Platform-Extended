@@ -16,6 +16,7 @@
 #include <CKPE.SkyrimSE.VersionLists.h>
 #include <EditorAPI/B/BSTArray.h>
 #include <EditorAPI/T/TESObjectLAND.h>
+#include <EditorAPI/IDs.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ProgressWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.LoadOptimization.h>
 
@@ -365,7 +366,7 @@ namespace CKPE
 				bool FitToSlope;
 			};
 
-			struct GrassPoint
+			struct GrassPoint_17
 			{
 				std::int32_t CellX;
 				std::int32_t CellY;
@@ -381,7 +382,24 @@ namespace CKPE
 				std::uint32_t MinSlope;
 				std::uint32_t MaxSlope;
 			};
-			static_assert(sizeof(GrassPoint) == 0x48);
+			static_assert(sizeof(GrassPoint_17) == 0x48);
+
+			struct GrassPoint_15
+			{
+				std::int32_t CellX;
+				std::int32_t CellY;
+				char pad08[0x8];
+				EditorAPI::Forms::TESObjectLAND* Land;
+				float* Position;
+				GrassType* Type;
+				float* Coverage; // 3x3
+				float WaterDistance;
+				std::uint32_t WaterType;
+				float WaterHeight;
+				std::uint32_t MinSlope;
+				std::uint32_t MaxSlope;
+			};
+			static_assert(sizeof(GrassPoint_15) == 0x48);
 
 			inline static GrassRandom* (*GetGrassRandom)(void);
 			inline static std::uint32_t (*NextGrassRandom)(GrassRandom*, std::uint32_t);
@@ -500,7 +518,7 @@ namespace CKPE
 				LoadGridCells(TES);
 
 				KeepOldGround = false;
-				SkipLandMesh = false;
+				SkipLandMesh  = false;
 			}
 
 			// Loads a cell if it's new, the editor builds its ground right after that
@@ -521,11 +539,11 @@ namespace CKPE
 				if (!Random->HasSeed || !Random->Index)
 					return NextGrassRandom(Random, 0xFFFFFFFF);
 
-				std::uint32_t Value = Random->State[Random->Index];
-				Random->Index = (Random->Index + 1) % 624;
+				auto Value		= Random->State[Random->Index];
+				Random->Index	= (Random->Index + 1) % 624;
 
 				Value ^= Value >> 11;
-				Value ^= (Value << 7) & 0x9D2C5680;
+				Value ^= (Value << 7)  & 0x9D2C5680;
 				Value ^= (Value << 15) & 0xEFC60000;
 				return Value ^ (Value >> 18);
 			}
@@ -533,25 +551,33 @@ namespace CKPE
 			// From -1 to 1
 			static float GetRandomFloat(GrassRandom* Random) noexcept(true)
 			{
-				return ((float)(std::int64_t)GetRandomNumber(Random) * 4.656612873077393e-10f) - 1.0f;
+				return (static_cast<float>((std::int64_t)GetRandomNumber(Random)) * 4.656612873077393e-10f) - 1.f;
 			}
 
 			// The part of the ground (with sides of Size units) in which the position is, a border belongs to the previous one
 			static std::int32_t GetLandPart(float Position, std::int32_t Size) noexcept(true)
 			{
-				const std::int32_t Part = (std::int32_t)(Position / (float)Size);
-				const std::int32_t Whole = (std::int32_t)Position;
+				const auto Part  = static_cast<std::int32_t>((Position / (float)Size));
+				const auto Whole = static_cast<std::int32_t>(Position);
 				return (Whole && !(Whole % Size)) ? (Part - 1) : Part;
 			}
 
-			static void NormalizeVector(float* Vector) noexcept(true)
+			static void NormalizeVector(EditorAPI::NiAPI::NiPoint3& Vector) noexcept(true)
 			{
-				const float Length = std::sqrt((Vector[0] * Vector[0] + Vector[1] * Vector[1]) + Vector[2] * Vector[2]);
-				const float Scale = (Length > 1e-6f) ? (1.0f / Length) : 0.0f;
+				const float LengthSq = Vector.Magnitude2();
+				if (LengthSq <= 1e-12f) // эквивалент Length <= 1e-6f из оригинала
+				{
+					Vector = EditorAPI::NiAPI::NiPoint3(.0f, .0f, .0f);
+					return;
+				}
 
-				Vector[0] *= Scale;
-				Vector[1] *= Scale;
-				Vector[2] *= Scale;
+				__m128 len		= _mm_set_ss(LengthSq);
+				__m128 rsqrt	= _mm_rsqrt_ss(len);
+				// Одна итерация Ньютона-Рафсона для восстановления точности IEEE-754 float
+				__m128 step		= _mm_mul_ss(_mm_mul_ss(_mm_set_ss(.5f), len), _mm_mul_ss(rsqrt, rsqrt));
+				rsqrt			= _mm_mul_ss(rsqrt, _mm_sub_ss(_mm_set_ss(1.5f), step));
+
+				Vector *= _mm_cvtss_f32(rsqrt);
 			}
 
 			// The height, the normal and the color of the ground, false if the position isn't in this cell
@@ -562,30 +588,30 @@ namespace CKPE
 				if (!Data)
 					return false;
 
-				const float CellX = (float)(*(std::int32_t*)((std::uintptr_t)Data + 0x48E8)) * 4096.0f;
-				const float CellY = (float)(*(std::int32_t*)((std::uintptr_t)Data + 0x48EC)) * 4096.0f;
-				const float BaseHeight = *(float*)((std::uintptr_t)Data + 0x48F0);
+				const auto CellX		= static_cast<float>(Data->gridCell.x) * 4096.f;
+				const auto CellY		= static_cast<float>(Data->gridCell.y) * 4096.f;
+				const auto BaseHeight	= Data->baseHeight;
 
-				if ((CellX > Position[0]) || ((CellX + 4096.0f) < Position[0]) ||
-					(CellY > Position[1]) || ((CellY + 4096.0f) < Position[1]))
+				if ((CellX > Position[0]) || ((CellX + 4096.f) < Position[0]) ||
+					(CellY > Position[1]) || ((CellY + 4096.f) < Position[1]))
 					return false;
 
 				// A cell has 2x2 parts, and a part has 16x16 squares with sides of 128 units
-				const std::int32_t PartX = GetLandPart(Position[0] - CellX, 2048);
-				const std::int32_t PartY = GetLandPart(Position[1] - CellY, 2048);
-				const float PartPosX = Position[0] - (CellX + (float)(PartX * 2048));
-				const float PartPosY = Position[1] - (CellY + (float)(PartY * 2048));
-				const std::int32_t SquareX = GetLandPart(PartPosX, 128);
-				const std::int32_t SquareY = GetLandPart(PartPosY, 128);
-				const float X = Position[0] - ((CellX + (float)(PartX * 2048)) + (float)(SquareX * 128));
-				const float Y = Position[1] - ((CellY + (float)(PartY * 2048)) + (float)(SquareY * 128));
+				const auto PartX	= GetLandPart(Position[0] - CellX, 2048);
+				const auto PartY	= GetLandPart(Position[1] - CellY, 2048);
+				const auto PartPosX	= Position[0] - (CellX + static_cast<float>(PartX * 2048));
+				const auto PartPosY	= Position[1] - (CellY + static_cast<float>(PartY * 2048));
+				const auto SquareX	= GetLandPart(PartPosX, 128);
+				const auto SquareY	= GetLandPart(PartPosY, 128);
+				const auto X		= Position[0] - ((CellX + static_cast<float>(PartX * 2048)) + static_cast<float>(SquareX * 128));
+				const auto Y		= Position[1] - ((CellY + static_cast<float>(PartY * 2048)) + static_cast<float>(SquareY * 128));
 
 				// A square has two triangles, the direction of the diagonal changes from one square to the next
-				const std::int32_t First = (PartX + 2 * PartY) * 289;
-				const std::int32_t Corner = SquareY * 17 + SquareX;
-				const bool Diagonal = ((SquareX + SquareY) & 1) != 0;
-				const bool Upper = Diagonal ? ((X + Y) > 128.0f) : (Y >= X);
-				std::int32_t Vertices[3];
+				const auto First	= (PartX + 2 * PartY) * 289;
+				const auto Corner	= SquareY * 17 + SquareX;
+				const bool Diagonal	= ((SquareX + SquareY) & 1) != 0;
+				const bool Upper	= Diagonal ? ((X + Y) > 128.0f) : (Y >= X);
+				std::int32_t Vertices[3]{};
 
 				if (Diagonal)
 				{
@@ -600,16 +626,16 @@ namespace CKPE
 					Vertices[2] = Corner + 18;
 				}
 
-				const float A = Data->Heights[First + Vertices[0]] + BaseHeight;
-				const float B = Data->Heights[First + Vertices[1]] + BaseHeight;
-				const float C = Data->Heights[First + Vertices[2]] + BaseHeight;
+				const auto A = Data->Heights[static_cast<std::ptrdiff_t>(First) + Vertices[0]] + BaseHeight;
+				const auto B = Data->Heights[static_cast<std::ptrdiff_t>(First) + Vertices[1]] + BaseHeight;
+				const auto C = Data->Heights[static_cast<std::ptrdiff_t>(First) + Vertices[2]] + BaseHeight;
 
 				if (!Diagonal)
-					Height = (B + ((A - B) / 128.0f) * (Upper ? Y : X)) + ((C - A) / 128.0f) * (Upper ? X : Y);
+					Height = (B + ((A - B) / 128.f) * (Upper ? Y : X)) + ((C - A) / 128.f) * (Upper ? X : Y);
 				else if (Upper)
-					Height = A - (((A - C) / 128.0f) * (128.0f - X) + ((A - B) / 128.0f) * (128.0f - Y));
+					Height = A - (((A - C) / 128.f) * (128.f - X) + ((A - B) / 128.f) * (128.f - Y));
 				else
-					Height = (A + ((B - A) / 128.0f) * X) + ((C - A) / 128.0f) * Y;
+					Height = (A + ((B - A) / 128.f) * X) + ((C - A) / 128.f) * Y;
 
 				// The normal and the color are those of the nearest vertex
 				std::int32_t Nearest = Vertices[0];
@@ -618,40 +644,41 @@ namespace CKPE
 					Nearest = ((std::int32_t)PartPosY / 128) * 17 + ((std::int32_t)PartPosX / 128);
 				else
 				{
-					const float CenterX = Position[0] - (CellX + 2048.0f);
-					const float CenterY = Position[1] - (CellY + 2048.0f);
-					float NearestDistance = FLT_MAX;
+					const auto CenterX   = Position[0] - (CellX + 2048.f);
+					const auto CenterY   = Position[1] - (CellY + 2048.f);
+					auto NearestDistance = FLT_MAX;
 
 					for (const std::int32_t Vertex : Vertices)
 					{
-						const float DistanceX = (float)(PartX * 2048 - 2048 + (Vertex % 17) * 128) - CenterX;
-						const float DistanceY = (float)(PartY * 2048 - 2048 + (Vertex / 17) * 128) - CenterY;
-						const float Distance = DistanceX * DistanceX + DistanceY * DistanceY;
+						const auto DistanceX = static_cast<float>(PartX * 2048 - 2048 + (Vertex % 17) * 128) - CenterX;
+						const auto DistanceY = static_cast<float>(PartY * 2048 - 2048 + (Vertex / 17) * 128) - CenterY;
+						const auto Distance  = DistanceX * DistanceX + DistanceY * DistanceY;
 
 						if (Distance < NearestDistance)
 						{
 							NearestDistance = Distance;
-							Nearest = Vertex;
+							Nearest         = Vertex;
 						}
 					}
 				}
 
 				const auto& VertexNormal = Data->VertexNormals[First + Nearest];
-				Normal[0] = (float)(std::int8_t)VertexNormal.x / 127.0f;
-				Normal[1] = (float)(std::int8_t)VertexNormal.y / 127.0f;
-				Normal[2] = (float)(std::int8_t)VertexNormal.z / 127.0f;
-				NormalizeVector(Normal);
+				Normal[0] = static_cast<float>(static_cast<std::int8_t>(VertexNormal.x)) / 127.f;
+				Normal[1] = static_cast<float>(static_cast<std::int8_t>(VertexNormal.y)) / 127.f;
+				Normal[2] = static_cast<float>(static_cast<std::int8_t>(VertexNormal.z)) / 127.f;
+				NormalizeVector(*(EditorAPI::NiAPI::NiPoint3*)Normal);
 
-				const auto& VertexColor = Data->Colors[First + Nearest];
-				Color[0] = (float)VertexColor.r / 255.0f;
-				Color[1] = (float)VertexColor.g / 255.0f;
-				Color[2] = (float)VertexColor.b / 255.0f;
+				const auto& VertexColor = Data->Colors[static_cast<std::ptrdiff_t>(First) + Nearest];
+				Color[0] = static_cast<float>(VertexColor.r) / 255.f;
+				Color[1] = static_cast<float>(VertexColor.g) / 255.f;
+				Color[2] = static_cast<float>(VertexColor.b) / 255.f;
 
 				return true;
 			}
 
 			// Whether the grass may grow at this height, depending on the water of the cell
-			static bool CheckGrassWater(const GrassPoint* Point, float Height) noexcept(true)
+			template<typename T>
+			static bool CheckGrassWater(const T* Point, float Height) noexcept(true)
 			{
 				const float Water = Point->WaterHeight;
 				const float Distance = Point->WaterDistance;
@@ -669,48 +696,54 @@ namespace CKPE
 			}
 
 			// Places the grass of one type around a point of the ground and returns the number of blades
-			static std::uint32_t PlaceGrass(void* GrassManager, const GrassPoint* Point) noexcept(true)
+			template<typename T>
+			static std::uint32_t PlaceGrass(void* GrassManager, const T* Point) noexcept(true)
 			{
 				const GrassType* Type = Point->Type;
-				const float Size = (float)(*(std::uint32_t*)((std::uintptr_t)GrassManager + 0x80)) * 2.0f;
+				const float Size = static_cast<float>(*(std::uint32_t*)((std::uintptr_t)GrassManager + 0x80)) * 2.f;
 				const std::uint32_t Count = (std::min)((std::uint32_t)(std::int64_t)(Size / Type->PositionRange),
-					(std::uint32_t)(std::int64_t)(Size / (float)(std::int32_t)GetMinGrassSize(pMinGrassSize)));
-				const float Scale = 1.0f / (float)Count;
-				const float Step = (Size / (float)Count) / 2.0f;
-				const float MaxNormal = GetCosine((float)Point->MinSlope * 0.01745329238474369f);
-				const float MinNormal = GetCosine((float)Point->MaxSlope * 0.01745329238474369f);
+					(std::uint32_t)(std::int64_t)(Size / static_cast<float>((std::int32_t)GetMinGrassSize(pMinGrassSize))));
+
+				const float Scale = 1.f / static_cast<float>(Count);
+				const float Step = (Size / static_cast<float>(Count)) / 2.f;
+				const float MaxNormal = GetCosine((float)Point->MinSlope * .01745329238474369f);
+				const float MinNormal = GetCosine((float)Point->MaxSlope * .01745329238474369f);
 				// The positions are relative to a block of 12x12 cells
-				const float BlockX = (float)((Point->CellX / 12) * 12) * 4096.0f;
-				const float BlockY = (float)((Point->CellY / 12) * 12) * 4096.0f;
+				const float BlockX = static_cast<float>((Point->CellX / 12) * 12) * 4096.f;
+				const float BlockY = static_cast<float>((Point->CellY / 12) * 12) * 4096.f;
 
 				auto Random = GetGrassRandom();
 				auto Out = *(std::uint16_t**)((std::uintptr_t)GrassManager + 0x88);
-				std::uint32_t Total = 0;
 
+				std::uint32_t Total = 0;
 				for (std::uint32_t IndexX = 0; IndexX < Count; IndexX++)
 				{
-					const float OffsetX = (float)IndexX + 0.5f;
-					const float CoverageX = (OffsetX * 2.0f) * Scale;
-					const std::int32_t Column = (std::int32_t)CoverageX;
-					const float PartX = CoverageX - (float)Column;
+					const float OffsetX = static_cast<float>(IndexX + .5f);
+					const float CoverageX = (OffsetX * 2.f) * Scale;
+					const std::int32_t Column = static_cast<std::int32_t>(CoverageX);
+					const float PartX = CoverageX - static_cast<float>(Column);
 
 					for (std::uint32_t IndexY = 0; IndexY < Count; IndexY++)
 					{
-						const float OffsetY = (float)IndexY + 0.5f;
-						const float CoverageY = (OffsetY * 2.0f) * Scale;
-						const std::int32_t Row = (std::int32_t)CoverageY;
-						const float PartY = CoverageY - (float)Row;
+						const float OffsetY = static_cast<float>(IndexY) + .5f;
+						const float CoverageY = (OffsetY * 2.f) * Scale;
+						const std::int32_t Row = static_cast<std::int32_t>(CoverageY);
+						const float PartY = CoverageY - static_cast<float>(Row);
+						const float* Coverage = std::addressof(Point->Coverage[Row * 3 + Column]);
+						const float Chance = (Coverage[0] * (1.f - PartX) + Coverage[1] * PartX) * (1.f - PartY) +
+							(Coverage[3] * (1.f - PartX) + Coverage[4] * PartX) * PartY;
 
-						const float* Coverage = &Point->Coverage[Row * 3 + Column];
-						const float Chance = (Coverage[0] * (1.0f - PartX) + Coverage[1] * PartX) * (1.0f - PartY) +
-							(Coverage[3] * (1.0f - PartX) + Coverage[4] * PartX) * PartY;
-						const std::int32_t Limit = (std::int32_t)((Chance * 32768.0f) * Point->Density);
+						float RawLimit = Chance * 32768.f;
+						if constexpr (requires { Point->Density; })
+							RawLimit *= Point->Density;
+
+						const std::int32_t Limit = static_cast<std::int32_t>(RawLimit);
 
 						if (!Limit || ((std::int32_t)(GetRandomNumber(Random) & 0x7FFF) >= Limit))
 							continue;
 
-						float X = Point->Position[0] + (OffsetX * Step) * 2.0f;
-						float Y = Point->Position[1] + (OffsetY * Step) * 2.0f;
+						float X = Point->Position[0] + (OffsetX * Step) * 2.f;
+						float Y = Point->Position[1] + (OffsetY * Step) * 2.f;
 						X += GetRandomFloat(Random) * Step;
 						Y += GetRandomFloat(Random) * Step;
 
@@ -718,7 +751,7 @@ namespace CKPE
 						const std::uint16_t HalfY = FloatToHalf(Y - BlockY);
 
 						float Position[3] = { HalfToFloat(HalfX) + BlockX, HalfToFloat(HalfY) + BlockY, 0.0f };
-						float Height = 0.0f, Normal[3] = {}, Color[4] = {};
+						float Height = .0f, Normal[3] = {}, Color[4] = {};
 
 						if (!GetLandPoint(Point->Land, Position, Height, Normal, Color))
 						{
@@ -731,34 +764,34 @@ namespace CKPE
 							GetGroundColor(*pTES, Position, Color);
 						}
 
-						if (!CheckGrassWater(Point, Height) || (Normal[2] < MinNormal) || (Normal[2] > MaxNormal))
+						if (!CheckGrassWater<T>(Point, Height) || (Normal[2] < MinNormal) || (Normal[2] > MaxNormal))
 							continue;
 
-						float Brightness = (Color[0] * 0.31f + Color[1] * 0.37f) + Color[2] * 0.32f;
-						Brightness *= (1.0f - Type->ColorRange) + (GetRandomFloat(Random) * 0.5f) * (Type->ColorRange / 2.0f);
-						if (Brightness >= 1.0f)
-							Brightness = 0.99f;
-						else if (Brightness < 0.0f)
-							Brightness = 0.0f;
+						float Brightness = (Color[0] * .31f + Color[1] * .37f) + Color[2] * .32f;
+						Brightness *= (1.f - Type->ColorRange) + (GetRandomFloat(Random) * .5f) * (Type->ColorRange / 2.f);
+						if (Brightness >= 1.f)
+							Brightness = .99f;
+						else if (Brightness < .0f)
+							Brightness = .0f;
 
 						// A random rotation around the vertical axis
 						const float Cos = GetRandomFloat(Random);
-						const float Sin = std::sqrt(1.0f - Cos * Cos);
-						float Rotation[3][3] = { { Cos, -Sin, 0.0f }, { Sin, Cos, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+						const float Sin = std::sqrt(1.f - Cos * Cos);
+						float Rotation[3][3] = { { Cos, -Sin, .0f },{ Sin, Cos, .0f },{ .0f, .0f, 1.f } };
 
 						if (Type->FitToSlope)
 						{
 							const float AbsX = std::fabs(Normal[0]), AbsY = std::fabs(Normal[1]), AbsZ = std::fabs(Normal[2]);
-							float Side[3];
+							float Side[3]{};
 
 							if ((AbsX <= AbsY) && (AbsX <= AbsZ))
-								Side[0] = 0.0f, Side[1] = -Normal[2], Side[2] = Normal[1];
+								Side[0] = .0f, Side[1] = -Normal[2], Side[2] = Normal[1];
 							else if ((AbsY <= AbsX) && (AbsY <= AbsZ))
-								Side[0] = -Normal[2], Side[1] = 0.0f, Side[2] = Normal[0];
+								Side[0] = -Normal[2], Side[1] = .0f, Side[2] = Normal[0];
 							else
-								Side[0] = -Normal[1], Side[1] = Normal[0], Side[2] = 0.0f;
+								Side[0] = -Normal[1], Side[1] = Normal[0], Side[2] = .0f;
 
-							NormalizeVector(Side);
+							NormalizeVector(*(EditorAPI::NiAPI::NiPoint3*)Side);
 
 							const float Front[3] =
 							{
@@ -769,9 +802,9 @@ namespace CKPE
 
 							for (std::uint32_t i = 0; i < 3; i++)
 							{
-								Rotation[i][0] = (Front[i] * Cos + Side[i] * Sin) + Normal[i] * 0.0f;
-								Rotation[i][1] = (Front[i] * -Sin + Side[i] * Cos) + Normal[i] * 0.0f;
-								Rotation[i][2] = (Front[i] * 0.0f + Side[i] * 0.0f) + Normal[i];
+								Rotation[i][0] = (Front[i] * Cos + Side[i] * Sin) + Normal[i] * .0f;
+								Rotation[i][1] = (Front[i] * -Sin + Side[i] * Cos) + Normal[i] * .0f;
+								Rotation[i][2] = (Front[i] * .0f + Side[i] * .0f) + Normal[i];
 							}
 						}
 
@@ -799,6 +832,7 @@ namespace CKPE
 
 				return Total;
 			}
+			
 
 #pragma float_control(pop)
 
@@ -898,11 +932,11 @@ namespace CKPE
 
 					if (frame_postprocess.BranchTargetTo(ID(959457)) && object_update.BranchTargetTo(ID(597190)))
 					{
-						IsHavokSimPaused = (bool(*)())ID(488013).Address();
-						GetLoadingQueue = (void*(*)())ID(68181).Address();
-						HasLoadingObjects = (bool(*)(void*))ID(392622).Address();
-						*(std::uintptr_t*)&UpdateScene = object_update.WriteCall(&UpdateSceneAfterObject);
-						*(std::uintptr_t*)&IOManager_PostProcess = frame_postprocess.WriteCall(&IOManager_PostProcessFrame);
+						IsHavokSimPaused							= (bool(*)())ID(488013).Address();
+						GetLoadingQueue								= (void*(*)())ID(68181).Address();
+						HasLoadingObjects							= (bool(*)(void*))ID(392622).Address();
+						*(std::uintptr_t*)&UpdateScene				= object_update.WriteCall(&UpdateSceneAfterObject);
+						*(std::uintptr_t*)&IOManager_PostProcess	= frame_postprocess.WriteCall(&IOManager_PostProcessFrame);
 					}
 				}
 
@@ -917,8 +951,8 @@ namespace CKPE
 
 					if (land_quad.BranchTargetTo(ID(51199)) && land_normals.BranchTargetTo(ID(338306)))
 					{
-						*(std::uintptr_t*)&GetLandQuad = land_quad.WriteCall(&GetLandQuadForMesh);
-						*(std::uintptr_t*)&UpdateLandNormals = land_normals.WriteCall(&UpdateLandNormalsForMesh);
+						*(std::uintptr_t*)&GetLandQuad			= land_quad.WriteCall(&GetLandQuadForMesh);
+						*(std::uintptr_t*)&UpdateLandNormals	= land_normals.WriteCall(&UpdateLandNormalsForMesh);
 
 						// The ground of a cell that is already loaded doesn't change at a cell border. For the normals at
 						// its edges, the editor reads the cells around it from the plugin if they aren't loaded.
@@ -927,35 +961,38 @@ namespace CKPE
 
 						if (grid_cells.BranchTargetTo(ID(162508)) && grid_cell.BranchTargetTo(ID(229566)))
 						{
-							GetGridSize = (std::int32_t(*)(void*))ID(63926).Address();
-							IsGridCellLoaded = (bool(*)(void*, std::int32_t, std::int32_t))ID(322429).Address();
-							*(std::uintptr_t*)&LoadGridCell = grid_cell.WriteCall(&LoadGridCellAtBorder);
-							*(std::uintptr_t*)&LoadGridCells = grid_cells.WriteCall(&LoadGridCellsAtBorder);
+							GetGridSize							= (std::int32_t(*)(void*))ID(63926).Address();
+							IsGridCellLoaded					= (bool(*)(void*, std::int32_t, std::int32_t))ID(322429).Address();
+							*(std::uintptr_t*)&LoadGridCell		= grid_cell.WriteCall(&LoadGridCellAtBorder);
+							*(std::uintptr_t*)&LoadGridCells	= grid_cells.WriteCall(&LoadGridCellsAtBorder);
 						}
 					}
 				}
 
 				// The editor places the grass of a new cell blade by blade, with dozens of small functions that aren't
 				// optimized. The replacement gives the same grass, down to the last bit.
-				// Verified on 1.7.99 only.
-				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
 				{
-					const Relocation place_grass(ID(495591), 0x784);
+					const bool newSite = VersionLists::GetEditorVersion() >= VersionLists::EDITOR_SKYRIM_SE_1_7_99_0;
+					const Relocation place_grass(ID(495591), newSite ? 0x784 : 0x74C);
 
 					if (place_grass.BranchTargetTo(ID(405063)))
 					{
-						GetGrassRandom = (GrassRandom*(*)())ID(381593).Address();
-						NextGrassRandom = (std::uint32_t(*)(GrassRandom*, std::uint32_t))ID(1015085).Address();
-						GetMinGrassSize = (std::uint32_t(*)(void*))ID(91350).Address();
-						GetCosine = (float(*)(float))ID(287959).Address();
-						FloatToHalf = (std::uint16_t(*)(float))ID(1017594).Address();
-						HalfToFloat = (float(*)(std::uint16_t))ID(1001105).Address();
-						GetGroundHeight = (bool(*)(void*, float*, float*))ID(295590).Address();
-						GetGroundNormal = (bool(*)(void*, float*, float*, float*))ID(293029).Address();
-						GetGroundColor = (bool(*)(void*, float*, float*))ID(295593).Address();
-						pMinGrassSize = (void*)ID(203481).Address();
-						pTES = (void**)ID(43514).Address();
-						place_grass.WriteCall(&PlaceGrass);
+						GetGrassRandom		= (GrassRandom*(*)())EditorAPI::IDs::GrassUtil::GetGrassRandom.Address();
+						NextGrassRandom		= (std::uint32_t(*)(GrassRandom*, std::uint32_t))EditorAPI::IDs::GrassUtil::NextGrassRandom.Address();
+						GetMinGrassSize		= (std::uint32_t(*)(void*))EditorAPI::IDs::GrassUtil::GetMinGrassSize.Address();
+						GetCosine			= (float(*)(float))EditorAPI::IDs::MathUtil::GetCosine.Address();
+						FloatToHalf			= (std::uint16_t(*)(float))EditorAPI::IDs::MathUtil::FloatToHalf.Address();
+						HalfToFloat			= (float(*)(std::uint16_t))EditorAPI::IDs::MathUtil::HalfToFloat.Address();
+						GetGroundHeight		= (bool(*)(void*, float*, float*))ID(295590).Address();
+						GetGroundNormal		= (bool(*)(void*, float*, float*, float*))ID(293029).Address();
+						GetGroundColor		= (bool(*)(void*, float*, float*))ID(295593).Address();
+						pMinGrassSize		= (void*)ID(203481).Address();
+						pTES				= (void**)ID(43514).Address();
+
+						if (newSite)
+							place_grass.WriteCall(std::addressof(PlaceGrass<GrassPoint_17>));
+						else
+							place_grass.WriteCall(std::addressof(PlaceGrass<GrassPoint_15>));
 					}
 				}
 

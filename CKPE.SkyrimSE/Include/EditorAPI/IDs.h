@@ -1,4 +1,4 @@
-#include <CKPE.Common.ID.h>
+﻿#include <CKPE.Common.ID.h>
 
 #pragma once
 
@@ -169,6 +169,20 @@ namespace CKPE
 						inline constexpr Common::ID ShowNonCollectibleObjects{ 217534 };
 						inline constexpr Common::ID ShowDecals{ 251593 };
 					}
+				}
+
+				namespace GrassUtil
+				{
+					inline constexpr Common::ID GetGrassRandom{ 381593 };
+					inline constexpr Common::ID NextGrassRandom{ 264288, 1015085 };
+					inline constexpr Common::ID GetMinGrassSize{ 91350 };
+				}
+
+				namespace MathUtil
+				{
+					inline constexpr Common::ID GetCosine{ 287959 };
+					inline constexpr Common::ID FloatToHalf{ 172783, 1017594 };
+					inline constexpr Common::ID HalfToFloat{ 346031, 1001105 };
 				}
 			}
 		}

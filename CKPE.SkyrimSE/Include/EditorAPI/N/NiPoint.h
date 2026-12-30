@@ -1,4 +1,4 @@
-// Copyright � 2023-2024 aka CKPE team. All rights reserved.
+﻿// Copyright © 2023-2024 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -39,21 +39,24 @@ namespace CKPE
 
 					inline void Normalize() noexcept(true)
 					{
-						// perchik71: more productive normalization method 
-						// SSE2.1 it should be everywhere, in here I will postpone "dpps" since it is SSE4.1. 
-						// And as I understand it, not everyone has it... outdated hardware...
-
 						float length = Magnitude2();
 
-						if (length <= 0.000001f)
+						if (length <= 1e-6f) // в NormalizeVector из файла 1 порог 1e-6f
 						{
-							x = 0.0f; y = 0.0f; z = 0.0f;
+							x = .0f; y = .0f; z = .0f;
 						}
 						else
 						{
-							__m128 temp = _mm_set_ss(length);
-							temp = _mm_rsqrt_ss(temp);
-							auto mag = _mm_cvtss_f32(temp);
+							auto len	= _mm_set_ss(length);
+							auto rsqrt	= _mm_rsqrt_ss(len);
+
+							// Одна итерация Ньютона-Рафсона: rsqrt * (1.5f - 0.5f * length * rsqrt * rsqrt)
+							auto half		= _mm_set_ss(.5f);
+							auto threeHalfs	= _mm_set_ss(1.5f);
+							auto step		= _mm_mul_ss(_mm_mul_ss(half, len), _mm_mul_ss(rsqrt, rsqrt));
+							rsqrt			= _mm_mul_ss(rsqrt, _mm_sub_ss(threeHalfs, step));
+
+							float mag = _mm_cvtss_f32(rsqrt);
 							x *= mag; y *= mag; z *= mag;
 						}
 					}
@@ -63,7 +66,7 @@ namespace CKPE
 						return NiPoint3(y * Pt.z - z * Pt.y, z * Pt.x - x * Pt.z, x * Pt.y - y * Pt.x);
 					}
 
-					[[nodiscard]] inline __m128 AsXmm() const noexcept(true) { return _mm_setr_ps(x, y, z, 0.0f); }
+					[[nodiscard]] inline __m128 AsXmm() const noexcept(true) { return _mm_setr_ps(x, y, z, .0f); }
 
 					[[nodiscard]] inline bool Compare(NiPoint3& Other) const noexcept(true)
 					{
