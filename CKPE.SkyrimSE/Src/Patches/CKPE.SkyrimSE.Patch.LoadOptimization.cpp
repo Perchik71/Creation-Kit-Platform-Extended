@@ -330,6 +330,17 @@ namespace CKPE
 			inline static void (*UpdateLandNormals)(void*);
 			thread_local static bool LandNormalsUpdated = false;
 
+			// The largest grid of loaded cells (uGridsToLoad) for which the ground of the old cells is kept
+			constexpr static std::int32_t MaxGridSize = 32;
+
+			inline static std::int32_t (*GetGridSize)(void*);
+			inline static bool (*IsGridCellLoaded)(void*, std::int32_t, std::int32_t);
+			inline static void (*LoadGridCells)(void*);
+			inline static void (*LoadGridCell)(void*, std::int32_t, std::int32_t, std::int32_t, std::int32_t);
+			thread_local static bool KeepGround[MaxGridSize][MaxGridSize];
+			thread_local static bool KeepOldGround = false;
+			thread_local static bool SkipLandMesh = false;
+
 			// Finishes the objects that have been loaded in the background, once per frame
 			static void IOManager_PostProcessFrame(void* IOManager) noexcept(true)
 			{
@@ -378,6 +389,15 @@ namespace CKPE
 			// The ground mesh of a cell is built in four parts, starting with part 0
 			static void* GetLandQuadForMesh(void* Land, std::uint32_t Quad) noexcept(true)
 			{
+				// The editor goes on with the next part if there is none
+				if (SkipLandMesh)
+				{
+					if (Quad == 3)
+						SkipLandMesh = false;
+
+					return nullptr;
+				}
+
 				if (!Quad)
 					LandNormalsUpdated = false;
 
@@ -392,6 +412,50 @@ namespace CKPE
 
 				UpdateLandNormals(Land);
 				LandNormalsUpdated = true;
+			}
+
+			// Loads the new cells after the camera has crossed a cell border
+			static void LoadGridCellsAtBorder(void* TES) noexcept(true)
+			{
+				void* Grid = *(void**)((std::uintptr_t)TES + 0x70);
+				const std::int32_t Size = GetGridSize(Grid);
+
+				if (Size <= MaxGridSize)
+				{
+					for (std::int32_t X = 0; X < Size; X++)
+						for (std::int32_t Y = 0; Y < Size; Y++)
+							KeepGround[X][Y] = true;
+
+					for (std::int32_t X = 0; X < Size; X++)
+						for (std::int32_t Y = 0; Y < Size; Y++)
+						{
+							if (IsGridCellLoaded(Grid, X, Y))
+								continue;
+
+							// Without a new cell, everything is built again as before
+							KeepOldGround = true;
+
+							// The cells next to a new cell need it too, the new cell may not have existed before
+							for (std::int32_t NearX = X - 1; NearX <= X + 1; NearX++)
+								for (std::int32_t NearY = Y - 1; NearY <= Y + 1; NearY++)
+									if ((NearX >= 0) && (NearX < Size) && (NearY >= 0) && (NearY < Size))
+										KeepGround[NearX][NearY] = false;
+						}
+				}
+
+				LoadGridCells(TES);
+
+				KeepOldGround = false;
+				SkipLandMesh = false;
+			}
+
+			// Loads a cell if it's new, the editor builds its ground right after that
+			static void LoadGridCellAtBorder(void* TES, std::int32_t X, std::int32_t Y, std::int32_t CellX,
+				std::int32_t CellY) noexcept(true)
+			{
+				SkipLandMesh = false;
+				LoadGridCell(TES, X, Y, CellX, CellY);
+				SkipLandMesh = KeepOldGround && KeepGround[X][Y];
 			}
 
 			LoadOptimization::LoadOptimization() : Common::Patch()
@@ -448,6 +512,7 @@ namespace CKPE
 				// - Shorten the pause between the checks while the editor waits for the objects of a cell (IOManager)
 				// - Update the scene once per frame instead of after each object that has been loaded in the background
 				// - Calculate the ground normals of a cell once instead of four times
+				// - Build only the ground of the new cells and the ones next to them when the camera crosses a cell border
 				//
 
 				// Utilize SSE4.1 instructions if available
@@ -509,6 +574,19 @@ namespace CKPE
 					{
 						*(std::uintptr_t*)&GetLandQuad = land_quad.WriteCall(&GetLandQuadForMesh);
 						*(std::uintptr_t*)&UpdateLandNormals = land_normals.WriteCall(&UpdateLandNormalsForMesh);
+
+						// The ground of a cell that is already loaded doesn't change at a cell border. For the normals at
+						// its edges, the editor reads the cells around it from the plugin if they aren't loaded.
+						const Relocation grid_cells(ID(318232), 0x6A3);
+						const Relocation grid_cell(ID(162508), 0x154);
+
+						if (grid_cells.BranchTargetTo(ID(162508)) && grid_cell.BranchTargetTo(ID(229566)))
+						{
+							GetGridSize = (std::int32_t(*)(void*))ID(63926).Address();
+							IsGridCellLoaded = (bool(*)(void*, std::int32_t, std::int32_t))ID(322429).Address();
+							*(std::uintptr_t*)&LoadGridCell = grid_cell.WriteCall(&LoadGridCellAtBorder);
+							*(std::uintptr_t*)&LoadGridCells = grid_cells.WriteCall(&LoadGridCellsAtBorder);
+						}
 					}
 				}
 
