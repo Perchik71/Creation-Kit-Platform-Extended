@@ -5,6 +5,7 @@
 #include <CKPE.Application.h>
 #include <CKPE.Common.Interface.h>
 #include <CKPE.SkyrimSE.VersionLists.h>
+#include <EditorAPI/B/BGSAliasClasses.h>
 #include <EditorAPI/T/TESObjectREFR.h>
 #include <Patches/CKPE.SkyrimSE.Patch.Console.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MiscMessages.h>
@@ -93,6 +94,19 @@ namespace CKPE
 					palette_assert.WriteCall(&missingInPalette);
 				}
 
+				//
+				// "Alias '%s' %i uses non-preceding or created alias '%s' %i. This alias cannot be filled."
+				// Name the quest and say which of the two it is. The function that prints it is replaced:
+				//
+				//   mov qword ptr ss:[rsp+0x10], rdx
+				//   mov qword ptr ss:[rsp+0x8], rcx
+				//   sub rsp, 0x58
+				//
+				const Relocation alias_warning(ID(111064));
+				if ((*reinterpret_cast<const std::uint64_t*>(alias_warning.Address()) == 0x4C89481024548948) &&
+					(*reinterpret_cast<const std::uint32_t*>(alias_warning.Address() + 8) == 0x83480824))
+					alias_warning.WriteJump(&aliasDependency);
+
 				// Skip "Queued ref '%s' (%08X) of type %s"
 				Relocation(ID(229599), 0x66).Write({ 0x90, 0xE9 });
 				// Skip "%s took %.2f ms to PostProcess.  This may cause a hitch in segment '%s'."
@@ -151,6 +165,66 @@ namespace CKPE
 				Console::LogAssert(file, line,
 					"Geometry being converted is missing from the object palette: mesh \"%s\" in \"%s\"",
 					meshName ? meshName : "<no name>", rootName ? rootName : "<no name>");
+			}
+
+			void MiscMessages::aliasDependency(const void* alias, const void* dependency) noexcept(true)
+			{
+				using namespace EditorAPI;
+
+				auto refAlias = reinterpret_cast<const BGSBaseAlias*>(alias);
+				auto depAlias = reinterpret_cast<const BGSBaseAlias*>(dependency);
+
+				auto aliasName = (const char*)refAlias->unk08;
+				if (!aliasName) aliasName = "UNNAMED";
+
+				auto quest = (const Forms::TESForm*)refAlias->unk10;
+				auto questID = quest ? quest->EditorID : nullptr;
+				if (!questID) questID = "";
+				auto questFormID = quest ? quest->FormID : 0;
+
+				if (!depAlias)
+				{
+					Console::LogWarning(Console::QUESTS,
+						"Alias '%s' %i in quest '%s' (%08X) depends on an alias that doesn't exist in this quest.",
+						aliasName, refAlias->id, questID, questFormID);
+					return;
+				}
+
+				auto depName = (const char*)depAlias->unk08;
+				if (!depName) depName = "UNNAMED";
+
+				// The editor accepts any preceding alias, except those that create a reference.
+				bool preceding = false;
+				if (quest)
+				{
+					auto aliases = *(const BGSBaseAlias***)((std::uintptr_t)quest + 0x40);
+					auto count = *(std::uint32_t*)((std::uintptr_t)quest + 0x50);
+
+					for (std::uint32_t i = 0; (i < count) && (aliases[i] != refAlias); i++)
+					{
+						if (aliases[i] == depAlias)
+						{
+							preceding = true;
+							break;
+						}
+					}
+				}
+
+				// The game fills all aliases first, in the order of the Quest Aliases tab, and a created one counts as filled.
+				// Only then it creates the references, in the order of a hash table, and clears an alias whose target
+				// hasn't been created yet.
+				// Conditions are checked while filling, so they don't see where the created reference will be.
+				if (preceding)
+					Console::LogWarning(Console::QUESTS,
+						"Alias '%s' %i in quest '%s' (%08X) depends on alias '%s' %i, which uses \"Create Reference to Object\". "
+						"The game creates these references after all aliases are filled, in an unpredictable order, "
+						"no matter how the aliases are ordered in the quest, so '%s' may be left empty.",
+						aliasName, refAlias->id, questID, questFormID, depName, depAlias->id, aliasName);
+				else
+					Console::LogWarning(Console::QUESTS,
+						"Alias '%s' %i in quest '%s' (%08X) depends on alias '%s' %i, which isn't above it on the Quest Aliases tab. "
+						"The game fills aliases from top to bottom, so '%s' is still empty when '%s' needs it.",
+						aliasName, refAlias->id, questID, questFormID, depName, depAlias->id, depName, aliasName);
 			}
 
 			void* MiscMessages::getParentForm(void* form) noexcept(true)
