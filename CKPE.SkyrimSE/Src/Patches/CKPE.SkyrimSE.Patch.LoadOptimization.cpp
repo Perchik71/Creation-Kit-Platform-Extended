@@ -320,10 +320,11 @@ namespace CKPE
 
 			inline static void (*IOManager_PostProcess)(void*);
 			inline static void (*UpdateScene)(void*);
-			inline static bool (*IsHavokSimRunning)(void);
+			inline static bool (*IsHavokSimPaused)(void);
 			inline static void* (*GetLoadingQueue)(void);
 			inline static bool (*HasLoadingObjects)(void*);
 			thread_local static bool SkipSceneUpdate = false;
+			thread_local static void* SkippedSceneUpdate = nullptr;
 			static std::uint64_t LastFinishedObject = 0;
 
 			// Finishes the objects that have been loaded in the background, once per frame
@@ -334,17 +335,11 @@ namespace CKPE
 				// How often to check for new objects
 				constexpr static double timeStep = 0.00025;
 
-				// The frame doesn't update the scene itself while the Havok simulation is running
-				if (IsHavokSimRunning())
-				{
-					IOManager_PostProcess(IOManager);
-					return;
-				}
-
 				Timer timer;
 				timer.Start();
 
 				SkipSceneUpdate = true;
+				SkippedSceneUpdate = nullptr;
 				IOManager_PostProcess(IOManager);
 
 				// The background thread has to wait for the renderer while a frame is being drawn (incl. VSync),
@@ -360,6 +355,10 @@ namespace CKPE
 				}
 
 				SkipSceneUpdate = false;
+
+				// One update for all the objects, the frame does it itself only while the Havok simulation is running
+				if (SkippedSceneUpdate && IsHavokSimPaused())
+					UpdateScene(SkippedSceneUpdate);
 			}
 
 			// Updates the whole scene after each finished object
@@ -367,7 +366,9 @@ namespace CKPE
 			{
 				LastFinishedObject = GetTickCount64();
 
-				if (!SkipSceneUpdate)
+				if (SkipSceneUpdate)
+					SkippedSceneUpdate = RenderWindow;
+				else
 					UpdateScene(RenderWindow);
 			}
 
@@ -454,8 +455,8 @@ namespace CKPE
 					Relocation(ID(929770), 0x302).Write({ 0x01 });
 
 				// With "Allow Render Window Background Loading" the editor updates the whole scene after each finished
-				// object. In a big scene there is only enough time for one object per frame. The frame does the same
-				// update before drawing anyway, and the editor skips it itself while it waits for all the objects.
+				// object. In a big scene there is only enough time for one object per frame. One update per frame is
+				// enough, and the editor skips it itself while it waits for all the objects.
 				// Verified on 1.7.99 only.
 				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
 				{
@@ -464,7 +465,7 @@ namespace CKPE
 
 					if (frame_postprocess.BranchTargetTo(ID(959457)) && object_update.BranchTargetTo(ID(597190)))
 					{
-						IsHavokSimRunning = (bool(*)())ID(488013).Address();
+						IsHavokSimPaused = (bool(*)())ID(488013).Address();
 						GetLoadingQueue = (void*(*)())ID(68181).Address();
 						HasLoadingObjects = (bool(*)(void*))ID(392622).Address();
 						*(std::uintptr_t*)&UpdateScene = object_update.WriteCall(&UpdateSceneAfterObject);
