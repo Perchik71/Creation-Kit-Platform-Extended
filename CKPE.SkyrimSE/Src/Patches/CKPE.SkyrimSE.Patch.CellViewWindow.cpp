@@ -14,6 +14,7 @@
 #include <EditorAPI/B/BGSRenderWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MainWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CellViewWindow.h>
+#include <Patches/CKPE.SkyrimSE.Patch.CrashDrawWhileLoading.h>
 
 #include <commctrl.h>
 #include <shlwapi.h>
@@ -31,6 +32,7 @@
 #define UI_CELL_VIEW_FILTER_CELL_SIZE				1024
 
 #define UI_CELL_VIEW_FILTER_TIMER					0x24000
+#define UI_CELL_VIEW_SELECTION_TIMER				0x162E
 
 namespace CKPE
 {
@@ -450,6 +452,13 @@ namespace CKPE
 					
 					CellViewWindow::Singleton->UpdateCellList();
 					CellViewWindow::Singleton->m_FilterCellEdit.SetFocus();
+					return 1;
+				}
+				else if ((Message == WM_TIMER) && (wParam == UI_CELL_VIEW_SELECTION_TIMER) &&
+					CrashDrawWhileLoading::IsLoading())
+				{
+					// By this timer the editor selects references in the scene and resumes the drawing, but a cell
+					// is being loaded in another thread right now. The timer is periodic, so it'll be done later.
 					return 1;
 				}
 				else if (Message == UI_CELL_VIEW_ADD_CELL_ITEM)

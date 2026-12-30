@@ -15,6 +15,8 @@ namespace CKPE
 			class MiscMessages : public Common::Patch
 			{
 				static void sub(std::int64_t type_error, const char* format_message, ...) noexcept(true);
+				static void missingInPalette(const char* file, int line, std::int64_t geometry) noexcept(true);
+				static void aliasDependency(const void* alias, const void* dependency) noexcept(true);
 				static void* getParentForm(void* form) noexcept(true);
 
 				MiscMessages(const MiscMessages&) = delete;
