@@ -4,6 +4,7 @@
 
 #include <windows.h>
 #include <CKPE.Module.h>
+#include <CKPE.Utils.h>
 #include <CKPE.StringUtils.h>
 #include <CKPE.HardwareInfo.h>
 #include <CKPE.Common.Threads.h>
@@ -145,6 +146,51 @@ namespace CKPE
 				}
 				else
 					_MESSAGE("Set high priority has been set for main thread"sv);
+
+				// Disable Windows 11 Efficiency mode (EcoQoS / power throttling) for this process.
+				// Task Manager or other tools may enable it, which severely hurts CK performance.
+				// Windows 10 1709 (build 16299) is the minimum that supports ProcessPowerThrottling.
+				// Skipped under Wine/Proton, where the call is not reliable.
+				if (CKPE_UserUseWine())
+					_MESSAGE("Skipping process power throttling setup (Wine/Proton detected)"sv);
+				else
+				{
+					auto osVer = HardwareInfo::OS::GetVersion();
+					const auto osMajor = GET_EXE_VERSION_EX_MAJOR(osVer);
+					const auto osBuild = GET_EXE_VERSION_EX_BUILD(osVer);
+					if ((osMajor > 10) || ((osMajor == 10) && (osBuild >= 16299)))
+					{
+						using SetProcessInformation_t = BOOL(WINAPI*)(HANDLE, int /*PROCESS_INFORMATION_CLASS*/, LPVOID, DWORD);
+						auto procSetProcessInformation = (SetProcessInformation_t)GetProcAddress((HMODULE)sbase_kernel32, "SetProcessInformation");
+						if (procSetProcessInformation)
+						{
+							struct PROCESS_POWER_THROTTLING_STATE_LOCAL {
+								ULONG Version;
+								ULONG ControlMask;
+								ULONG StateMask;
+							} state{};
+
+							constexpr int kProcessPowerThrottling = 4; // ProcessPowerThrottling
+							constexpr ULONG kPowerThrottlingExecutionSpeed = 0x1; // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+
+							state.Version = 1;
+							state.ControlMask = kPowerThrottlingExecutionSpeed;
+							state.StateMask = 0; // disable
+
+							if (procSetProcessInformation(hCurrentProcess, kProcessPowerThrottling, &state, sizeof(state)))
+								_MESSAGE("Disabled process power throttling (EcoQoS/Efficiency mode)"sv);
+							else
+							{
+								auto ErrorLast = GetLastError();
+								_ERROR_EX("SetProcessInformation(PowerThrottling) failed (0x{:X}): {}"sv,
+									ErrorLast, ErrorHandler::GetSystemMessageUTF8(ErrorLast));
+							}
+						}
+					}
+					else
+						_MESSAGE_EX("Skipping process power throttling setup (unsupported OS: {}.{}.{})"sv,
+							osMajor, GET_EXE_VERSION_EX_MINOR(osVer), osBuild);
+				}
 
 				DWORD_PTR ProcessMask, SystemMask;
 				if (!GetProcessAffinityMask(hCurrentProcess, &ProcessMask, &SystemMask))
