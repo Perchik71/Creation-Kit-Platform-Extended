@@ -1,4 +1,4 @@
-﻿// Copyright © 2024-2025 aka CKPE team. All rights reserved.
+// Copyright © 2024-2025 aka CKPE team. All rights reserved.
 // Contacts: <email:timencevaleksej@gmail.com>
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
@@ -31,12 +31,12 @@ namespace CKPE
 
 			bool DeferredDlg::HasOption() const noexcept(true)
 			{
-				return false;
+				return true;
 			}
 
 			const char* DeferredDlg::GetOptionName() const noexcept(true)
 			{
-				return nullptr;
+				return "CreationKit:bUIDefer";
 			}
 
 			bool DeferredDlg::HasDependencies() const noexcept(true)
@@ -51,7 +51,10 @@ namespace CKPE
 
 			bool DeferredDlg::DoQuery() const noexcept(true)
 			{
-				return VersionLists::GetEditorVersion() >= VersionLists::EDITOR_STARFIELD_1_14_70_0;
+				// Disabled by default: breaks dialogue voice record/playback controls (greyed out) in Starfield.
+				// Can be re-enabled manually for testing: [CreationKit] bUIDefer=true
+				return (VersionLists::GetEditorVersion() >= VersionLists::EDITOR_STARFIELD_1_14_70_0) &&
+					_READ_OPTION_BOOL("CreationKit", "bUIDefer", false);
 			}
 
 			bool DeferredDlg::DoActive(Common::RelocatorDB::PatchDB* db) noexcept(true)
