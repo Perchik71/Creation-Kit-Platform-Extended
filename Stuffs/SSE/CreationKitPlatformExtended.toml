@@ -21,6 +21,7 @@ bSkipTopicInfoValidation=true			# Speed up initial plugin load by skipping topic
 bAllowSaveESM=true						# Allow saving master files directly & setting them as the active file in the Data File dialog. This will destroy version control information.
 bAllowMasterESP=true					# Allow ESP files to act as master files while saving.
 bSaveWorldSpaceOffsets=false			# After saving the active plugin (ESM or ESP), rebuild the worldspace cell offset table (WRLD OFST) with the Creation Kit's own updater, which otherwise only runs in the internal version control check-in.
+bSaveLargeReferences=false				# When the active plugin is saved as an .esm, write the large references of its worldspaces (WRLD RNAM), which the Creation Kit otherwise only does in the internal version control check-in. Leaves out references that cause problems in the game: persistent, initially disabled, full LOD, and markers other than PlaneMarker.
 bUIClassicTheme=false					# Enable classic theme. Incompatible with bUIDarkTheme and may cause graphical problems.
 bUIDarkTheme=true						# Enable dark theme. Requires a Windows theme with styling (Aero) to be enabled and may cause graphical problems.
 uUIDarkThemeId=1						# Theme version, 0 - lighter, 1 - darker, 2 - night blue, 3 - custom.
