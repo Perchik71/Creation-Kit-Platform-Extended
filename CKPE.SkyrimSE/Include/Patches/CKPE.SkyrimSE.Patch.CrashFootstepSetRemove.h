@@ -28,6 +28,7 @@ namespace CKPE
 				virtual std::vector<std::string> GetDependencies() const noexcept(true);
 				bool SupportsAddressLibrary() const noexcept(true) override;
 
+				static void InitItem(void* Set) noexcept(true);
 				static void RemoveSelectedItemsFromArray(void* Sets, void** hWindowList) noexcept(true);
 			};
 		}

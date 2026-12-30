@@ -47,6 +47,7 @@ namespace CKPE
 					constexpr static Common::ID VTABLE = IDs::VTABLE::BGSFootstepSet[0];
 
 					constexpr static std::uint8_t TYPE_ID = ftFootstepSet;
+					constexpr static std::uint32_t COUNT = 5;
 
 					virtual ~BGSFootstepSet() = default;
 
@@ -59,8 +60,7 @@ namespace CKPE
 				private:
 					std::uint32_t _CurrentIndex;
 					char pad28[0x4];
-					BSTArray<BGSFootstep*> _Item[4];
-					char pad90[0x18];
+					BSTArray<BGSFootstep*> _Item[COUNT];
 				};
 				static_assert(sizeof(BGSFootstepSet) == 0xA8);
 			}
