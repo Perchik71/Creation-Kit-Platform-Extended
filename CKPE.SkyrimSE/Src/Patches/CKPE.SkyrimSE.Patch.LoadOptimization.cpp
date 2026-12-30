@@ -326,6 +326,9 @@ namespace CKPE
 			thread_local static bool SkipSceneUpdate = false;
 			thread_local static void* SkippedSceneUpdate = nullptr;
 			static std::uint64_t LastFinishedObject = 0;
+			inline static void* (*GetLandQuad)(void*, std::uint32_t);
+			inline static void (*UpdateLandNormals)(void*);
+			thread_local static bool LandNormalsUpdated = false;
 
 			// Finishes the objects that have been loaded in the background, once per frame
 			static void IOManager_PostProcessFrame(void* IOManager) noexcept(true)
@@ -370,6 +373,25 @@ namespace CKPE
 					SkippedSceneUpdate = RenderWindow;
 				else
 					UpdateScene(RenderWindow);
+			}
+
+			// The ground mesh of a cell is built in four parts, starting with part 0
+			static void* GetLandQuadForMesh(void* Land, std::uint32_t Quad) noexcept(true)
+			{
+				if (!Quad)
+					LandNormalsUpdated = false;
+
+				return GetLandQuad(Land, Quad);
+			}
+
+			// Calculates the normals of the whole cell, not only of the current part
+			static void UpdateLandNormalsForMesh(void* Land) noexcept(true)
+			{
+				if (LandNormalsUpdated)
+					return;
+
+				UpdateLandNormals(Land);
+				LandNormalsUpdated = true;
 			}
 
 			LoadOptimization::LoadOptimization() : Common::Patch()
@@ -425,6 +447,7 @@ namespace CKPE
 				//
 				// - Shorten the pause between the checks while the editor waits for the objects of a cell (IOManager)
 				// - Update the scene once per frame instead of after each object that has been loaded in the background
+				// - Calculate the ground normals of a cell once instead of four times
 				//
 
 				// Utilize SSE4.1 instructions if available
@@ -470,6 +493,22 @@ namespace CKPE
 						HasLoadingObjects = (bool(*)(void*))ID(392622).Address();
 						*(std::uintptr_t*)&UpdateScene = object_update.WriteCall(&UpdateSceneAfterObject);
 						*(std::uintptr_t*)&IOManager_PostProcess = frame_postprocess.WriteCall(&IOManager_PostProcessFrame);
+					}
+				}
+
+				// The editor builds the ground of all the loaded cells again when the camera crosses a cell border.
+				// For each of the four parts of a cell, it calculates the normals of the whole cell and of the cells
+				// around it. The result is always the same, so once per cell is enough.
+				// Verified on 1.7.99 only.
+				if (VersionLists::GetEditorVersion() == VersionLists::EDITOR_SKYRIM_SE_1_7_99_0)
+				{
+					const Relocation land_quad(ID(352788), 0xC4);
+					const Relocation land_normals(ID(352788), 0x200);
+
+					if (land_quad.BranchTargetTo(ID(51199)) && land_normals.BranchTargetTo(ID(338306)))
+					{
+						*(std::uintptr_t*)&GetLandQuad = land_quad.WriteCall(&GetLandQuadForMesh);
+						*(std::uintptr_t*)&UpdateLandNormals = land_normals.WriteCall(&UpdateLandNormalsForMesh);
 					}
 				}
 
