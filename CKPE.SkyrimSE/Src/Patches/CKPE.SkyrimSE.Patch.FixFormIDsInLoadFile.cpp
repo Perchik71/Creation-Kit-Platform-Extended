@@ -69,6 +69,13 @@ namespace CKPE
 				}
 			}
 
+			static std::uint32_t GetMasterLocFormID(EditorAPI::Forms::TESForm* MasterLoc) noexcept(true)
+			{
+				// Already a location if the cell had it from an encounter zone, otherwise still a FormID
+				auto Value = (std::uintptr_t)MasterLoc;
+				return (Value > 0xFFFFFFFF) ? MasterLoc->GetFormID() : (std::uint32_t)Value;
+			}
+
 			FixFormIDsInLoadFile::FixFormIDsInLoadFile() : Common::Patch()
 			{
 				SetName("Fix FormIDs In Load File");
@@ -143,6 +150,12 @@ namespace CKPE
 
 				// Let's edit the function so that it finds the form correctly
 				Relocation(ID(235267), 0x4CF).WriteCall(&sub);
+
+				// If a plugin changes the location of a cell, the editor also keeps the previous one, and takes it for a FormID.
+				// If that's already a location, it says "32 bit value casted as pointer will lead to troubles" and removes it.
+				const Relocation Cast(ID(554411), Offset{ 0x28E4, 0x2935 });
+				if (Cast.BranchTargetTo(ID(329123)))
+					Cast.WriteCall(&GetMasterLocFormID);
 				
 				return true;
 			}
