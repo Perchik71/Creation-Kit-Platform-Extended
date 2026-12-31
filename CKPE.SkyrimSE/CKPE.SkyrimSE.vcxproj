@@ -268,6 +268,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.RenderWindow60FPS.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ResponseIgnoreMax.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ShowHideWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.cpp" />
@@ -669,6 +670,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.RenderWindow60FPS.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ResponseIgnoreMax.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ShowHideWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.h" />

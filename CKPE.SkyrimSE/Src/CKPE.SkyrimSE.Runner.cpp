@@ -124,6 +124,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.RenderWindow60FPS.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ResponseIgnoreMax.h>
 #include <Patches/CKPE.SkyrimSE.Patch.RuntimeOptimization.h>
+#include <Patches/CKPE.SkyrimSE.Patch.SelectFormMultiple.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.h>
 #include <Patches/CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ShowHideWindow.h>
@@ -262,6 +263,7 @@ namespace CKPE
 			mgr->Register(new Patch::RenderWindow);
 			mgr->Register(new Patch::RenderWindow60FPS);
 			mgr->Register(new Patch::ResponseIgnoreMax);
+			mgr->Register(new Patch::SelectFormMultiple);
 			mgr->Register(new Patch::ShowReloadShadersAlways);
 			mgr->Register(new Patch::SkipTopicInfoValidation);
 			mgr->Register(new Patch::ShowHideWindow);
