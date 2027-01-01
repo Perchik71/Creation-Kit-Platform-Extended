@@ -165,6 +165,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BNetUploadWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSPointerHandleManager.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.cpp" />
@@ -568,6 +569,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BNetUploadWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSPointerHandleManager.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.h" />

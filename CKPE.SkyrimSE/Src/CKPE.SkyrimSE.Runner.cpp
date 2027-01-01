@@ -21,6 +21,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.BGSPerkRankArray.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.h>
+#include <Patches/CKPE.SkyrimSE.Patch.BSArchiveCompression.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BSArchiveManager.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BSPointerHandleManager.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CellViewWindow.h>
@@ -162,6 +163,7 @@ namespace CKPE
 			mgr->Register(new Patch::BGSPerkRankArray);
 			mgr->Register(new Patch::BNetConvertUnicodeString);
 			mgr->Register(new Patch::BrokenTerrainEditDlg);
+			mgr->Register(new Patch::BSArchiveCompression);
 			mgr->Register(new Patch::BSArchiveManager);
 			mgr->Register(new Patch::BSPointerHandleManager);
 			mgr->Register(new Patch::CellViewWindow);
