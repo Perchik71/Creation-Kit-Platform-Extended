@@ -245,6 +245,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.LoadDDSFile.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.LoadOptimization.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MainWindow.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryLeakBSString.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryManager.cpp" />
@@ -647,6 +648,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.LoadDDSFile.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.LoadOptimization.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MainWindow.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryLeakBSString.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryManager.h" />

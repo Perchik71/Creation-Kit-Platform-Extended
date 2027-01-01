@@ -101,6 +101,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.LoadDDSFile.h>
 #include <Patches/CKPE.SkyrimSE.Patch.LoadOptimization.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MainWindow.h>
+#include <Patches/CKPE.SkyrimSE.Patch.MaxHeightTextures.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryLeakBSString.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryManager.h>
@@ -241,6 +242,7 @@ namespace CKPE
 			mgr->Register(new Patch::LoadDDSFile);
 			mgr->Register(new Patch::LoadOptimization);
 			mgr->Register(new Patch::MainWindow);
+			mgr->Register(new Patch::MaxHeightTextures);
 			mgr->Register(new Patch::MemoryLeakBSString);
 			mgr->Register(new Patch::MemoryLeakInPreviewWindow);
 			mgr->Register(new Patch::MemoryManager);
