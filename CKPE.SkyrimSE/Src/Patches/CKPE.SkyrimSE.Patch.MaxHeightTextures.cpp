@@ -3,6 +3,7 @@
 // License: https://www.gnu.org/licenses/lgpl-3.0.html
 
 #include <windows.h>
+#include <d3d11_2.h>
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -23,6 +24,7 @@ namespace CKPE
 		namespace Patch
 		{
 			using TGenerate = void(void*);
+			using TUnloadAll = void(void*);
 			using TCreateTexture = std::int32_t(void*, const std::uint32_t*, const void*, std::size_t, void**,
 				std::size_t, std::int32_t);
 
@@ -30,6 +32,7 @@ namespace CKPE
 			constexpr static std::size_t MAX_HEIGHT_TEXTURE_SIZE = 64;
 
 			static TGenerate* pointer_MaxHeightTextures_Generate = nullptr;
+			static TUnloadAll* pointer_MaxHeightTextures_UnloadAll = nullptr;
 			static TCreateTexture* pointer_MaxHeightTextures_CreateTexture = nullptr;
 
 			static std::atomic<bool> MaxHeightTexturesActive = false;
@@ -88,6 +91,9 @@ namespace CKPE
 				// size, the editor always passes 0 (no limit). So a limit is passed during the generation. What is
 				// still in use after it, such as the sky, is loaded again in full size.
 				//
+				// Direct3D can keep released textures and meshes until the next frame, and there is none during the
+				// generation. So make it destroy them after each column of cells, when the editor unloads everything.
+				//
 				const Relocation create(ID(211408), 0x195);
 				if (create.BranchTargetTo(ID(355109)))
 				{
@@ -97,7 +103,16 @@ namespace CKPE
 						Relocation(ID(236902)).WriteJump(&Generate));
 				}
 
+				const Relocation unload(ID(236902), 0x5C0);
+				if (unload.BranchTargetTo(ID(199017)))
+					pointer_MaxHeightTextures_UnloadAll = reinterpret_cast<TUnloadAll*>(unload.WriteCall(&UnloadAll));
+
 				return true;
+			}
+
+			bool MaxHeightTextures::IsGenerating() noexcept(true)
+			{
+				return MaxHeightTexturesActive;
 			}
 
 			// Generates the max height data of one worldspace
@@ -108,6 +123,18 @@ namespace CKPE
 				MaxHeightTexturesActive = false;
 
 				RestoreTextures();
+			}
+
+			// Unloads all cells and everything that isn't used anymore
+			void MaxHeightTextures::UnloadAll(void* TES)
+			{
+				pointer_MaxHeightTextures_UnloadAll(TES);
+
+				// The renderer has a lock for the device context
+				const auto renderer = Common::ID(549085).Address();
+				fast_call<void>(Common::ID(654445).Address(), renderer);
+				(*reinterpret_cast<ID3D11DeviceContext**>(Common::ID(556751).Address()))->Flush();
+				fast_call<void>(Common::ID(105465).Address(), renderer);
 			}
 
 			static bool CanBeReduced(const std::uint32_t* Header) noexcept(true)

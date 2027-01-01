@@ -30,7 +30,10 @@ namespace CKPE
 				virtual std::vector<std::string> GetDependencies() const noexcept(true);
 				bool SupportsAddressLibrary() const noexcept(true) override;
 
+				// True while the max height data of a worldspace is being generated
+				[[nodiscard]] static bool IsGenerating() noexcept(true);
 				static void Generate(void* World);
+				static void UnloadAll(void* TES);
 				static std::int32_t CreateTexture(void* Device, const std::uint32_t* Header, const void* Data,
 					std::size_t Size, void** Texture, std::size_t MaxSize, std::int32_t ForceSRGB);
 			};
