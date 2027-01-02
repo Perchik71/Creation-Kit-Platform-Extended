@@ -188,6 +188,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashSortFunc.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.cpp" />
@@ -593,6 +594,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashSortFunc.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.h" />

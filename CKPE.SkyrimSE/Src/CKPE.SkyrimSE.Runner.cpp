@@ -44,6 +44,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashSortFunc.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashTestRadius.h>
+#include <Patches/CKPE.SkyrimSE.Patch.CrashTextureRelease.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashValidateRooms.h>
@@ -187,6 +188,7 @@ namespace CKPE
 			mgr->Register(new Patch::CrashNullptrFaceGen);
 			mgr->Register(new Patch::CrashSortFunc);
 			mgr->Register(new Patch::CrashTestRadius);
+			mgr->Register(new Patch::CrashTextureRelease);
 			mgr->Register(new Patch::CrashUploadBNetModWithArchive);
 			mgr->Register(new Patch::CrashUsingMore16NPCForFaceGen);
 			mgr->Register(new Patch::CrashValidateRooms);

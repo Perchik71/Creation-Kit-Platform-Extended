@@ -308,6 +308,9 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -871,6 +874,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h">
