@@ -16,6 +16,7 @@
 #include <CKPE.SkyrimSE.VersionLists.h>
 #include <EditorAPI/N/NiSourceTexture.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MaxHeightTextures.h>
+#include <Patches/CKPE.SkyrimSE.Patch.RenderWindow.h>
 
 namespace CKPE
 {
@@ -120,9 +121,25 @@ namespace CKPE
 			{
 				MaxHeightTexturesActive = true;
 				pointer_MaxHeightTextures_Generate(World);
+				CloseWorldspace();
 				MaxHeightTexturesActive = false;
 
 				RestoreTextures();
+			}
+
+			// Closes the worldspace that the generation leaves open
+			void MaxHeightTextures::CloseWorldspace()
+			{
+				// The generation opens the worldspace again after each time it has unloaded everything, also after
+				// the last column of cells. The render window then draws a worldspace without any cell, and that can
+				// flash rapidly. So leave it like after the start of the editor, when nothing has been loaded yet.
+				fast_call<void>(Common::ID(199017).Address(), *reinterpret_cast<void**>(Common::ID(43514).Address()));
+
+				// The render window has to forget its cell too, otherwise the same one may not be loaded again
+				fast_call<void>(Common::ID(372430).Address(), *reinterpret_cast<void**>(Common::ID(78593).Address()));
+				RenderWindow::setFlagUnloadCell();
+
+				_CONSOLE("Max height data: the worldspace has been closed, nothing is loaded in the render window");
 			}
 
 			// Unloads all cells and everything that isn't used anymore

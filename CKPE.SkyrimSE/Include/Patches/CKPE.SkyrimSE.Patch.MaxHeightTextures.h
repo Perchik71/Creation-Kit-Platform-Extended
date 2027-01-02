@@ -17,6 +17,7 @@ namespace CKPE
 				MaxHeightTextures(const MaxHeightTextures&) = delete;
 				MaxHeightTextures& operator=(const MaxHeightTextures&) = delete;
 
+				static void CloseWorldspace();
 				static void RestoreTextures() noexcept(true);
 			protected:
 				virtual bool DoActive([[maybe_unused]] Common::RelocatorDB::PatchDB* db) noexcept(true);

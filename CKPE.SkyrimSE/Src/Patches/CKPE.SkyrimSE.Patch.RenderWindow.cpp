@@ -290,6 +290,11 @@ namespace CKPE
 				SetWindowPos(renderWnd->Handle, nullptr, 0, 0, rc.Width, rc.Height, SWP_NOMOVE);
 			}
 
+			void RenderWindow::setFlagUnloadCell() noexcept(true)
+			{
+				RenderWindow::Singleton->_BlockInputMessage = true;
+			}
+
 			void RenderWindow::ImGuiDrawInfo() noexcept(true)
 			{
 				if (RenderWindow::Singleton->HideMainImguiWnd)
