@@ -260,6 +260,9 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SaveWorldSpaceOffsets.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SaveLargeReferences.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.AlteredFormList.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -284,6 +287,9 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.NewFormat171.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
@@ -300,6 +306,9 @@
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.cpp">
@@ -336,6 +345,12 @@
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MainWindow.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MaxHeightOptimization.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.cpp">
@@ -384,6 +399,9 @@
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.cpp">
+      <Filter>Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.cpp">
       <Filter>Patches</Filter>
     </ClCompile>
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.PreviewGroundPlane.cpp">
@@ -810,6 +828,9 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SaveWorldSpaceOffsets.h">
       <Filter>Patches</Filter>
     </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SaveLargeReferences.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.AlteredFormList.h">
       <Filter>Patches</Filter>
     </ClInclude>
@@ -834,6 +855,9 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.NewFormat171.h">
       <Filter>Patches</Filter>
     </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.h">
       <Filter>Patches</Filter>
     </ClInclude>
@@ -850,6 +874,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h">
@@ -886,6 +913,12 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MainWindow.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MaxHeightOptimization.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.h">
@@ -934,6 +967,9 @@
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.h">
+      <Filter>Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.h">
       <Filter>Patches</Filter>
     </ClInclude>
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.PreviewGroundPlane.h">

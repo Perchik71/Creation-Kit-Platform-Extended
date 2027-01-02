@@ -16,10 +16,12 @@
 #include <Patches/CKPE.SkyrimSE.Patch.AllowPlayerKnowsCondition.h>
 #include <Patches/CKPE.SkyrimSE.Patch.AllowSaveESMandMasterESP.h>
 #include <Patches/CKPE.SkyrimSE.Patch.SaveWorldSpaceOffsets.h>
+#include <Patches/CKPE.SkyrimSE.Patch.SaveLargeReferences.h>
 #include <Patches/CKPE.SkyrimSE.Patch.AlteredFormList.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BGSPerkRankArray.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.h>
+#include <Patches/CKPE.SkyrimSE.Patch.BSArchiveCompression.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BSArchiveManager.h>
 #include <Patches/CKPE.SkyrimSE.Patch.BSPointerHandleManager.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CellViewWindow.h>
@@ -42,6 +44,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashSortFunc.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashTestRadius.h>
+#include <Patches/CKPE.SkyrimSE.Patch.CrashTextureRelease.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h>
 #include <Patches/CKPE.SkyrimSE.Patch.CrashValidateRooms.h>
@@ -100,6 +103,8 @@
 #include <Patches/CKPE.SkyrimSE.Patch.LoadDDSFile.h>
 #include <Patches/CKPE.SkyrimSE.Patch.LoadOptimization.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MainWindow.h>
+#include <Patches/CKPE.SkyrimSE.Patch.MaxHeightOptimization.h>
+#include <Patches/CKPE.SkyrimSE.Patch.MaxHeightTextures.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryLeakBSString.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.h>
 #include <Patches/CKPE.SkyrimSE.Patch.MemoryManager.h>
@@ -123,6 +128,7 @@
 #include <Patches/CKPE.SkyrimSE.Patch.RenderWindow60FPS.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ResponseIgnoreMax.h>
 #include <Patches/CKPE.SkyrimSE.Patch.RuntimeOptimization.h>
+#include <Patches/CKPE.SkyrimSE.Patch.SelectFormMultiple.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.h>
 #include <Patches/CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.h>
 #include <Patches/CKPE.SkyrimSE.Patch.ShowHideWindow.h>
@@ -154,10 +160,12 @@ namespace CKPE
 			mgr->Register(new Patch::AllowPlayerKnowsCondition);
 			mgr->Register(new Patch::AllowSaveESMandMasterESP);
 			mgr->Register(new Patch::SaveWorldSpaceOffsets);
+			mgr->Register(new Patch::SaveLargeReferences);
 			mgr->Register(new Patch::AlteredFormList);
 			mgr->Register(new Patch::BGSPerkRankArray);
 			mgr->Register(new Patch::BNetConvertUnicodeString);
 			mgr->Register(new Patch::BrokenTerrainEditDlg);
+			mgr->Register(new Patch::BSArchiveCompression);
 			mgr->Register(new Patch::BSArchiveManager);
 			mgr->Register(new Patch::BSPointerHandleManager);
 			mgr->Register(new Patch::CellViewWindow);
@@ -180,6 +188,7 @@ namespace CKPE
 			mgr->Register(new Patch::CrashNullptrFaceGen);
 			mgr->Register(new Patch::CrashSortFunc);
 			mgr->Register(new Patch::CrashTestRadius);
+			mgr->Register(new Patch::CrashTextureRelease);
 			mgr->Register(new Patch::CrashUploadBNetModWithArchive);
 			mgr->Register(new Patch::CrashUsingMore16NPCForFaceGen);
 			mgr->Register(new Patch::CrashValidateRooms);
@@ -238,6 +247,8 @@ namespace CKPE
 			mgr->Register(new Patch::LoadDDSFile);
 			mgr->Register(new Patch::LoadOptimization);
 			mgr->Register(new Patch::MainWindow);
+			mgr->Register(new Patch::MaxHeightOptimization);
+			mgr->Register(new Patch::MaxHeightTextures);
 			mgr->Register(new Patch::MemoryLeakBSString);
 			mgr->Register(new Patch::MemoryLeakInPreviewWindow);
 			mgr->Register(new Patch::MemoryManager);
@@ -260,6 +271,7 @@ namespace CKPE
 			mgr->Register(new Patch::RenderWindow);
 			mgr->Register(new Patch::RenderWindow60FPS);
 			mgr->Register(new Patch::ResponseIgnoreMax);
+			mgr->Register(new Patch::SelectFormMultiple);
 			mgr->Register(new Patch::ShowReloadShadersAlways);
 			mgr->Register(new Patch::SkipTopicInfoValidation);
 			mgr->Register(new Patch::ShowHideWindow);

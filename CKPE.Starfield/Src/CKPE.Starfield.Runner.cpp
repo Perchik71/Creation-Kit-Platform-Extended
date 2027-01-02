@@ -34,6 +34,7 @@
 #include <Patches/CKPE.Starfield.Patch.ObjectWindow.h>
 #include <Patches/CKPE.Starfield.Patch.OptimizationLoad.h>
 #include <Patches/CKPE.Starfield.Patch.PapyrusEditorLimit.h>
+#include <Patches/CKPE.Starfield.Patch.PreviewCollisionGeometry.h>
 #include <Patches/CKPE.Starfield.Patch.ProgressWindow.h>
 #include <Patches/CKPE.Starfield.Patch.RemoveCheckDriver.h>
 #include <Patches/CKPE.Starfield.Patch.RemoveSpamMessage.h>
@@ -81,6 +82,7 @@ namespace CKPE
 			mgr->Register(new Patch::ObjectWindow);
 			mgr->Register(new Patch::OptimizationLoad);
 			mgr->Register(new Patch::PapyrusEditorLimit);
+			mgr->Register(new Patch::PreviewCollisionGeometry);
 			mgr->Register(new Patch::ProgressWindow);
 			mgr->Register(new Patch::RemoveCheckDriver);
 			mgr->Register(new Patch::RemoveSpamMessage);

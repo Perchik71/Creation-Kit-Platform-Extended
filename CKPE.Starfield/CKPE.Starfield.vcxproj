@@ -159,6 +159,7 @@
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.ObjectWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.OptimizationLoad.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.PapyrusEditorLimit.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.PreviewCollisionGeometry.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.ProgressWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.RemoveCheckDriver.cpp" />
     <ClCompile Include="Src\Patches\CKPE.Starfield.Patch.RemoveSpamMessage.cpp" />
@@ -262,6 +263,7 @@
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.ObjectWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.OptimizationLoad.h" />
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.PapyrusEditorLimit.h" />
+    <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.PreviewCollisionGeometry.h" />
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.ProgressWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.RemoveCheckDriver.h" />
     <ClInclude Include="Include\Patches\CKPE.Starfield.Patch.RemoveSpamMessage.h" />

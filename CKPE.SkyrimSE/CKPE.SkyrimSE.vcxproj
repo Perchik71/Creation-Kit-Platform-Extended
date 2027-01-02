@@ -159,11 +159,13 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.AllowPlayerKnowsCondition.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.AllowSaveESMandMasterESP.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SaveWorldSpaceOffsets.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SaveLargeReferences.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.AlteredFormList.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BGSPerkRankArray.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BNetUploadWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.BSPointerHandleManager.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.cpp" />
@@ -186,6 +188,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashSortFunc.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.cpp" />
@@ -244,6 +247,8 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.LoadDDSFile.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.LoadOptimization.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MainWindow.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MaxHeightOptimization.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryLeakBSString.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.MemoryManager.cpp" />
@@ -267,6 +272,7 @@
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.RenderWindow60FPS.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ResponseIgnoreMax.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.cpp" />
+    <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ShowHideWindow.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.cpp" />
     <ClCompile Include="Src\Patches\CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.cpp" />
@@ -559,11 +565,13 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.AllowPlayerKnowsCondition.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.AllowSaveESMandMasterESP.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SaveWorldSpaceOffsets.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SaveLargeReferences.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.AlteredFormList.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BGSPerkRankArray.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BNetConvertUnicodeString.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BNetUploadWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BrokenTerrainEditDlg.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveCompression.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSArchiveManager.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.BSPointerHandleManager.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CellViewWindow.h" />
@@ -586,6 +594,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashNullptrFaceGen.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashSortFunc.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTestRadius.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashTextureRelease.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUploadBNetModWithArchive.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashUsingMore16NPCForFaceGen.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.CrashValidateRooms.h" />
@@ -644,6 +653,8 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.LoadDDSFile.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.LoadOptimization.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MainWindow.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MaxHeightOptimization.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MaxHeightTextures.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryLeakBSString.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryLeakInPreviewWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.MemoryManager.h" />
@@ -667,6 +678,7 @@
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.RenderWindow60FPS.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ResponseIgnoreMax.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.RuntimeOptimization.h" />
+    <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SelectFormMultiple.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ShowHideWindow.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.ShowReloadShadersAlways.h" />
     <ClInclude Include="Include\Patches\CKPE.SkyrimSE.Patch.SkipTopicInfoValidation.h" />

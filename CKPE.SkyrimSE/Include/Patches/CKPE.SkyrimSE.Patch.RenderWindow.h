@@ -36,6 +36,7 @@ namespace CKPE
 				static INT_PTR CALLBACK HKWndProc(HWND Hwnd, UINT Message, WPARAM wParam, LPARAM lParam);
 				static void DrawFrameEx(IDXGISwapChain* This, UINT SyncInterval, UINT Flags);
 				static void setFlagLoadCell() noexcept(true);
+				static void setFlagUnloadCell() noexcept(true);
 				static void ImGuiDrawInfo() noexcept(true);
 
 				inline D3D11ImagespaceAA* GetImagespaceAA() const noexcept(true) { return _ImagespaceAA.get(); }

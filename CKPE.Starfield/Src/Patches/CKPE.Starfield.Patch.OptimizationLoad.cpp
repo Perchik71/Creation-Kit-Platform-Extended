@@ -28,7 +28,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return GetPrivateProfileIntA(lpAppName, lpKeyName, nDefault,
-							(app_path + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_path + lpFileName).c_str());
 					else
 						return GetPrivateProfileIntA(lpAppName, lpKeyName, nDefault, lpFileName);
 				}
@@ -37,7 +37,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return GetPrivateProfileIntW(lpAppName, lpKeyName, nDefault,
-							(app_pathw + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_pathw + lpFileName).c_str());
 					else
 						return GetPrivateProfileIntW(lpAppName, lpKeyName, nDefault, lpFileName);
 				}
@@ -47,7 +47,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return GetPrivateProfileStringA(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize,
-							(app_path + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_path + lpFileName).c_str());
 					else
 						return GetPrivateProfileStringA(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, lpFileName);
 				}
@@ -57,7 +57,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return GetPrivateProfileStringW(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize,
-							(app_pathw + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_pathw + lpFileName).c_str());
 					else
 						return GetPrivateProfileStringW(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, lpFileName);
 				}
@@ -67,7 +67,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return GetPrivateProfileStructA(lpszSection, lpszKey, lpStruct, uSizeStruct,
-							(app_path + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_path + lpFileName).c_str());
 					else
 						return GetPrivateProfileStructA(lpszSection, lpszKey, lpStruct, uSizeStruct, lpFileName);
 				}
@@ -76,7 +76,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return WritePrivateProfileStringA(lpAppName, lpKeyName, lpString,
-							(app_path + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_path + lpFileName).c_str());
 					else
 						return WritePrivateProfileStringA(lpAppName, lpKeyName, lpString, lpFileName);
 				}
@@ -84,7 +84,7 @@ namespace CKPE
 				static BOOL _hook_WritePrivateProfileStringW(LPCWSTR lpAppName, LPCWSTR lpKeyName, LPCWSTR lpString, LPCWSTR lpFileName) noexcept
 				{
 					if (PathUtils::IsRelative(lpFileName))
-						return WritePrivateProfileStringW(lpAppName, lpKeyName, lpString, (app_pathw + PathUtils::ExtractFileName(lpFileName)).c_str());
+						return WritePrivateProfileStringW(lpAppName, lpKeyName, lpString, (app_pathw + lpFileName).c_str());
 					else
 						return WritePrivateProfileStringW(lpAppName, lpKeyName, lpString, lpFileName);
 				}
@@ -94,7 +94,7 @@ namespace CKPE
 				{
 					if (PathUtils::IsRelative(lpFileName))
 						return WritePrivateProfileStructA(lpszSection, lpszKey, lpStruct, uSizeStruct,
-							(app_path + PathUtils::ExtractFileName(lpFileName)).c_str());
+							(app_path + lpFileName).c_str());
 					else
 						return WritePrivateProfileStructA(lpszSection, lpszKey, lpStruct, uSizeStruct, lpFileName);
 				}
